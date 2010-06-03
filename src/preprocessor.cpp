@@ -1,0 +1,150 @@
+#include <cstring>
+#include <iostream>
+#include <sstream>
+#include <stack>
+
+#include "main.h"
+#include "preprocessor.h"
+#include "scanner.h"
+
+using namespace std;
+
+DefineConstant::DefineConstant(const std::string &name, const std::string &replacement, short numVars, const char* const varList[]) : name(name), numVars(numVars)
+{
+	if(numVars != 0)
+	{
+		// Define is a macro, so scan for identifiers and match it with the variables.
+		Scanner sc(replacement.c_str(), replacement.length());
+		while(sc.GetNextToken())
+		{
+			if(sc.token == TK_Identifier)
+			{
+				for(short i = 0;i < numVars;i++)
+				{
+					if(sc.str.compare(varList[i]) == 0)
+					{
+						Replace r;
+						r.position = sc.GetLinePos();
+						r.index = i;
+						r.length = sc.str.length();
+						replaces.push_back(r);
+						break;
+					}
+				}
+			}
+		}
+	}
+	else
+		this->replacement = replacement;
+}
+
+string DefineConstant::DoReplace(const char* parameters[]) const
+{
+	if(numVars != 0 && parameters != NULL)
+	{
+		string out(replacement);
+		int offset = 0;
+		for(list<Replace>::const_iterator iter = replaces.begin();iter != replaces.end();iter++)
+		{
+			out.replace(iter->position + offset, iter->length, parameters[iter->index]);
+			offset = strlen(parameters[iter->index]) - iter->length;
+		}
+	}
+	return replacement;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+void Preprocessor::AddDefine(const DefineConstant &constant)
+{
+	constantMap.insert(pair<string, DefineConstant>(constant.GetName(), constant));
+}
+
+string Preprocessor::ProcessCode(const char* filename)
+{
+	const char* inBuffer = ReadFile(filename);
+	string in = inBuffer;
+	delete[] inBuffer;
+
+	// First we want to normalize the line endings.  We'll use UNIX style.
+	for(int i = 0;(i = in.find("\n\r", i)) != string::npos;)
+		in.replace(i, 2, "\n");
+	for(int i = 0;(i = in.find('\r', i)) != string::npos;)
+		in.replace(i++, 1, 1, '\n');
+
+	// We'll use a stringstream to make life a little easier.
+	stringstream out(ios_base::out);
+
+	// Now we need to get each line.
+	int start = 0;
+	int end = 0;
+	while(start != string::npos && (end = in.find('\n', start+1)) != string::npos)
+	{
+		string line = in.substr(start, end-start+1);
+
+		Scanner sc(line.c_str(), line.length());
+		sc.GetNextToken();
+		if(sc.token == '#')
+		{
+			sc.MustGetToken(TK_Identifier);
+			if(sc.str.compare("define") == 0)
+			{
+				sc.MustGetToken(TK_Identifier);
+				string name = sc.str;
+				short numVars = 0;
+				stack<string> params;
+				if(sc.CheckToken('('))
+				{
+					do
+					{
+						sc.MustGetToken(TK_Identifier);
+						numVars++;
+						params.push(sc.str);
+					}
+					while(sc.CheckToken(','));
+					sc.MustGetToken(')');
+				}
+				char** varList = new char*[numVars];
+				for(short i = 0;i < numVars;i++)
+				{
+					string param = params.top();
+					varList[i] = new char[param.length()+1];
+					strcpy(varList[i], param.c_str());
+					varList[param.length()] = 0;
+					params.pop();
+				}
+				int substart = sc.GetPos();
+				int subend = sc.SkipLine();
+				AddDefine(DefineConstant(name.c_str(), line.substr(substart, subend-substart), numVars, varList));
+				if(g_verbose)
+					cout << "Adding Define: " << name.c_str() << " as \"" << line.substr(substart, subend-substart) << "\".\n";
+				for(short i = 0;i < numVars;i++)
+					delete[] varList[i];
+				delete[] varList;
+			}
+			out << "\n";
+		}
+		else
+		{
+			int pos = 0;
+			do
+			{
+				if(sc.token == TK_Identifier)
+				{
+					map<string, const DefineConstant>::const_iterator item = constantMap.find(sc.str);
+					if(item != constantMap.end())
+					{
+						out << line.substr(pos, sc.GetPos()-pos-item->first.length()) << item->second.DoReplace(NULL);
+						pos = sc.GetPos();
+					}
+				}
+			}
+			while(sc.GetNextToken());
+			out << line.substr(pos);
+		}
+
+		start = end+1;
+	}
+
+	return out.str();
+}
