@@ -1,3 +1,30 @@
+/*
+** Copyright (c) 2010, Braden "Blzut3" Obrzut
+** All rights reserved.
+**
+** Redistribution and use in source and binary forms, with or without
+** modification, are permitted provided that the following conditions are met:
+**     * Redistributions of source code must retain the above copyright
+**       notice, this list of conditions and the following disclaimer.
+**     * Redistributions in binary form must reproduce the above copyright
+**       notice, this list of conditions and the following disclaimer in the
+**       documentation and/or other materials provided with the distribution.
+**     * The names of its contributors may be used to endorse or promote
+**       products derived from this software without specific prior written
+**       permission.
+**
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+** AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+** IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+** ARE DISCLAIMED. IN NO EVENT SHALL COPYRIGHT HOLDER BE LIABLE FOR ANY DIRECT,
+** INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+** (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+** LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+** ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+** (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+** THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -15,6 +42,7 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 	{
 		// Define is a macro, so scan for identifiers and match it with the variables.
 		Scanner sc(replacement.c_str(), replacement.length());
+		int offset = 0;
 		while(sc.GetNextToken())
 		{
 			if(sc.token == TK_Identifier)
@@ -24,13 +52,18 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 					if(sc.str.compare(varList[i]) == 0)
 					{
 						Replace r;
-						r.position = sc.GetLinePos();
+						r.position = sc.GetLinePos() + offset;
 						r.index = i;
 						r.length = sc.str.length();
 						replaces.push_back(r);
 						break;
 					}
 				}
+			}
+			else if(sc.token == TK_MacroConcat)
+			{
+				this->replacement.erase(sc.GetLinePos(), 2);
+				offset -= 2;
 			}
 		}
 	}
@@ -116,6 +149,11 @@ string Preprocessor::ProcessCode(const char* filename)
 				for(short i = 0;i < numVars;i++)
 					delete[] varList[i];
 				delete[] varList;
+			}
+			else if(sc.str.compare("include") == 0)
+			{
+				sc.MustGetToken(TK_StringConst);
+				out << ProcessCode(sc.str.c_str());
 			}
 			out << "\n";
 			pos = sc.GetPos();
