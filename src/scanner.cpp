@@ -228,17 +228,23 @@ bool Scanner::GetNextToken(bool expandState)
 	if(!needNext)
 	{
 		needNext = true;
+		if(expandState)
+			ExpandState();
 		return true;
 	}
 
 	nextState.tokenLine = line;
 	nextState.tokenLinePosition = scanPos - lineStart;
+	nextState.token = TK_NoToken;
 	if(scanPos >= length)
+	{
+		if(expandState)
+			ExpandState();
 		return false;
+	}
 
 	int start = scanPos;
 	int end = scanPos;
-	nextState.token = TK_NoToken;
 	int integerBase = 10;
 	bool floatHasDecimal = false;
 	bool floatHasExponent = false;
@@ -432,6 +438,9 @@ bool Scanner::GetNextToken(bool expandState)
 		return true;
 	}
 	CheckForWhitespace();
+	nextState.token = TK_NoToken;
+	if(expandState)
+		ExpandState();
 	return false;
 }
 
@@ -470,21 +479,26 @@ void Scanner::ScriptError(const char* error, ...) const
 
 int Scanner::SkipLine()
 {
+	int ret = GetPos();
 	while(scanPos < length)
 	{
 		char thisChar = data[scanPos];
 		char nextChar = data[scanPos+1];
 		if(thisChar == '\n' || thisChar == '\r')
 		{
-			int ret = scanPos++; // Return the first newline character we see.
+			ret = scanPos++; // Return the first newline character we see.
 			if(nextChar == '\r')
 				scanPos++;
 			IncrementLine();
 			CheckForWhitespace();
-			return ret;
+			break;
 		}
 		scanPos++;
 	}
+	CheckForWhitespace();
+	needNext = true;
+	logicalPosition = scanPos;
+	return ret;
 }
 
 bool Scanner::TokensLeft() const

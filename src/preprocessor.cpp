@@ -74,16 +74,13 @@ string Preprocessor::ProcessCode(const char* filename)
 
 	// We'll use a stringstream to make life a little easier.
 	stringstream out(ios_base::out);
+	Scanner sc(in.c_str(), in.length());
+	sc.GetNextToken();
 
 	// Now we need to get each line.
-	int start = 0;
-	int end = 0;
-	while(start != string::npos && (end = in.find('\n', start+1)) != string::npos)
+	int pos = 0;
+	while(sc.token != TK_NoToken)
 	{
-		string line = in.substr(start, end-start+1);
-
-		Scanner sc(line.c_str(), line.length());
-		sc.GetNextToken();
 		if(sc.token == '#')
 		{
 			sc.MustGetToken(TK_Identifier);
@@ -115,36 +112,42 @@ string Preprocessor::ProcessCode(const char* filename)
 				}
 				int substart = sc.GetPos();
 				int subend = sc.SkipLine();
-				AddDefine(DefineConstant(name.c_str(), line.substr(substart, subend-substart), numVars, varList));
+				AddDefine(DefineConstant(name.c_str(), in.substr(substart, subend-substart), numVars, varList));
 				if(g_verbose)
-					cout << "Adding Define: " << name.c_str() << " as \"" << line.substr(substart, subend-substart) << "\".\n";
+					cout << "Adding Define: " << name.c_str() << " as \"" << in.substr(substart, subend-substart) << "\".\n";
 				for(short i = 0;i < numVars;i++)
 					delete[] varList[i];
 				delete[] varList;
 			}
 			out << "\n";
+			pos = sc.GetPos();
+			sc.GetNextToken();
+			continue;
 		}
 		else
 		{
-			int pos = 0;
+			int expectedLine = sc.GetLine();
 			do
 			{
+				if(expectedLine != sc.GetLine())
+					break;
+
 				if(sc.token == TK_Identifier)
 				{
 					map<string, const DefineConstant>::const_iterator item = constantMap.find(sc.str);
 					if(item != constantMap.end())
 					{
-						out << line.substr(pos, sc.GetPos()-pos-item->first.length()) << item->second.DoReplace(NULL);
+						out << in.substr(pos, sc.GetPos()-pos-item->first.length()) << item->second.DoReplace(NULL);
 						pos = sc.GetPos();
 					}
 				}
 			}
 			while(sc.GetNextToken());
-			out << line.substr(pos);
 		}
-
-		start = end+1;
 	}
+
+	if(pos != sc.GetPos())
+		out << in.substr(pos);
 
 	return out.str();
 }
