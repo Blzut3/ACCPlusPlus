@@ -33,7 +33,8 @@ const char* ReadFile(const char* filename)
 	}
 	in.seekg(0, ios_base::end);
 	int size = in.tellg();
-	char* inBuffer = new char[size];
+	char* inBuffer = new char[size+1];
+	inBuffer[size] = 0;
 	in.seekg(0, ios_base::beg);
 	in.read(inBuffer, size);
 	if(in.fail())

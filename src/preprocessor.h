@@ -10,7 +10,7 @@ class DefineConstant
 	public:
 		DefineConstant(const std::string &name, const std::string &replacement, short numVars=NULL, const char* const varList[]=NULL);
 
-		std::string			DoReplace(const char* parameters[]) const;
+		std::string			DoReplace(const char* const parameters[]) const;
 		const std::string	&GetName() const { return name; }
 		short				GetNumParameters() const { return numVars; }
 	protected:

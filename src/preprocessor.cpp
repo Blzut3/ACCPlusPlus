@@ -9,7 +9,7 @@
 
 using namespace std;
 
-DefineConstant::DefineConstant(const std::string &name, const std::string &replacement, short numVars, const char* const varList[]) : name(name), numVars(numVars)
+DefineConstant::DefineConstant(const std::string &name, const std::string &replacement, short numVars, const char* const varList[]) : name(name), replacement(replacement), numVars(numVars)
 {
 	if(numVars != 0)
 	{
@@ -34,11 +34,9 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 			}
 		}
 	}
-	else
-		this->replacement = replacement;
 }
 
-string DefineConstant::DoReplace(const char* parameters[]) const
+string DefineConstant::DoReplace(const char* const parameters[]) const
 {
 	if(numVars != 0 && parameters != NULL)
 	{
@@ -47,8 +45,9 @@ string DefineConstant::DoReplace(const char* parameters[]) const
 		for(list<Replace>::const_iterator iter = replaces.begin();iter != replaces.end();iter++)
 		{
 			out.replace(iter->position + offset, iter->length, parameters[iter->index]);
-			offset = strlen(parameters[iter->index]) - iter->length;
+			offset += strlen(parameters[iter->index]) - iter->length;
 		}
+		return out;
 	}
 	return replacement;
 }
@@ -102,12 +101,11 @@ string Preprocessor::ProcessCode(const char* filename)
 					sc.MustGetToken(')');
 				}
 				char** varList = new char*[numVars];
-				for(short i = 0;i < numVars;i++)
+				for(short i = numVars-1;i >= 0;i--)
 				{
 					string param = params.top();
 					varList[i] = new char[param.length()+1];
 					strcpy(varList[i], param.c_str());
-					varList[param.length()] = 0;
 					params.pop();
 				}
 				int substart = sc.GetPos();
@@ -137,7 +135,53 @@ string Preprocessor::ProcessCode(const char* filename)
 					map<string, const DefineConstant>::const_iterator item = constantMap.find(sc.str);
 					if(item != constantMap.end())
 					{
-						out << in.substr(pos, sc.GetPos()-pos-item->first.length()) << item->second.DoReplace(NULL);
+						if(item->second.GetNumParameters() > 0)
+						{
+							// macro evaluation.
+							int macroStart = sc.GetPos();
+							sc.MustGetToken('(');
+							char** paramList = new char*[item->second.GetNumParameters()];
+							int numParameters = 0;
+							int paramStart = sc.GetPos();
+							int paramEnd = paramStart;
+							int level = 0;
+							while(sc.GetNextToken())
+							{
+								switch(sc.token)
+								{
+									case '(':
+										level++;
+										break;
+									case ')':
+										level--;
+										if(level >= 0)
+											break;
+									case ',':
+										paramEnd = sc.GetPos()-1;
+										paramList[numParameters] = new char[paramEnd-paramStart];
+										strcpy(paramList[numParameters], in.substr(paramStart, paramEnd-paramStart).c_str());
+										numParameters++;
+										if(numParameters > item->second.GetNumParameters())
+											sc.ScriptError("Macro %s only takes %d parameters.", item->first.c_str(), item->second.GetNumParameters());
+
+										if(level < 0)
+										{
+											if(numParameters != item->second.GetNumParameters())
+												sc.ScriptError("Macro %s expected %d parameters, but got %d instead.", item->first.c_str(), item->second.GetNumParameters(), numParameters);
+											goto FinishParameters;
+										}
+										paramStart = sc.GetPos();
+										break;
+								}
+							}
+						FinishParameters:
+							out << in.substr(pos, macroStart-pos-item->first.length()) << item->second.DoReplace(paramList);
+							for(int i = 0;i < item->second.GetNumParameters();i++)
+								delete[] paramList[i];
+							delete[] paramList;
+						}
+						else
+							out << in.substr(pos, sc.GetPos()-pos-item->first.length()) << item->second.DoReplace(NULL);
 						pos = sc.GetPos();
 					}
 				}
