@@ -55,9 +55,17 @@ enum
 class Scanner
 {
 	public:
+		enum MessageLevel
+		{
+			ERROR,
+			WARNING,
+			NOTICE
+		};
+
 		Scanner(const char* data, int length=-1);
 		~Scanner();
 
+		void		CheckForMeta();
 		void		CheckForWhitespace();
 		bool		CheckToken(char token);
 		void		ExpandState();
@@ -67,7 +75,8 @@ class Scanner
 		bool		GetNextString();
 		bool		GetNextToken(bool expandState=true);
 		void		MustGetToken(char token);
-		void		ScriptError(const char* error, ...) const;
+		void		ScriptMessage(MessageLevel level, const char* error, ...) const;
+		void		SetScriptIdentifier(const std::string &ident) { scriptIdentifier = ident; }
 		int			SkipLine();
 		bool		TokensLeft() const;
 
@@ -107,6 +116,8 @@ class Scanner
 		unsigned int	scanPos;
 
 		bool			needNext; // If checkToken returns false this will be false.
+
+		std::string		scriptIdentifier;
 };
 
 #endif /* __SCANNER_H__ */

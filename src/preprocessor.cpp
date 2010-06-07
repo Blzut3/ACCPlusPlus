@@ -129,6 +129,7 @@ string Preprocessor::ProcessCode(const char* filename)
 	// We'll use a stringstream to make life a little easier.
 	stringstream out(ios_base::out);
 	Scanner sc(in.c_str(), in.length());
+	sc.SetScriptIdentifier(filename);
 	sc.GetNextToken();
 
 	// Now we need to get each line.
@@ -139,6 +140,11 @@ string Preprocessor::ProcessCode(const char* filename)
 	{
 		if(sc.token == '#')
 		{
+			if(pos != sc.GetPos())
+			{
+				out << in.substr(pos, sc.GetPos()-pos-1);
+			}
+
 			sc.MustGetToken(TK_Identifier);
 			if(sc.str.compare("define") == 0)
 			{
@@ -177,7 +183,7 @@ string Preprocessor::ProcessCode(const char* filename)
 			else if(sc.str.compare("include") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
-				out << ProcessCode(sc.str.c_str());
+				out << "/*meta:" << sc.str.c_str() << ":1*/" << ProcessCode(sc.str.c_str());
 				sc.SkipLine();
 			}
 			else if(sc.str.compare("ifdef") == 0 || sc.str.compare("ifndef") == 0)
@@ -200,12 +206,23 @@ string Preprocessor::ProcessCode(const char* filename)
 			{
 				ifLevel--;
 				if(ifLevel < 0)
-					sc.ScriptError("Unmatched #endif.\n");
+					sc.ScriptMessage(Scanner::ERROR, "Unmatched #endif.\n");
 				if(ignore > 0)
 					ignore--;
 				sc.SkipLine();
 			}
-			out << "\n";
+			else if(sc.str.compare("error") == 0)
+			{
+				sc.MustGetToken(TK_StringConst);
+				sc.ScriptMessage(Scanner::ERROR, "%s", sc.str.c_str());
+			}
+			else if(sc.str.compare("warning") == 0)
+			{
+				sc.MustGetToken(TK_StringConst);
+				sc.ScriptMessage(Scanner::WARNING, "%s", sc.str.c_str());
+				sc.SkipLine();
+			}
+			out << "\n/*meta:" << filename << ":" << sc.GetLine() + 1 << "*/";
 			pos = sc.GetPos();
 			sc.GetNextToken();
 			continue;
@@ -257,12 +274,12 @@ string Preprocessor::ProcessCode(const char* filename)
 										strcpy(paramList[numParameters], in.substr(paramStart, paramEnd-paramStart).c_str());
 										numParameters++;
 										if(numParameters > item->second.GetNumParameters())
-											sc.ScriptError("Macro %s only takes %d parameters.", item->first.c_str(), item->second.GetNumParameters());
+											sc.ScriptMessage(Scanner::ERROR, "Macro %s only takes %d parameters.", item->first.c_str(), item->second.GetNumParameters());
 
 										if(level < 0)
 										{
 											if(numParameters != item->second.GetNumParameters())
-												sc.ScriptError("Macro %s expected %d parameters, but got %d instead.", item->first.c_str(), item->second.GetNumParameters(), numParameters);
+												sc.ScriptMessage(Scanner::ERROR, "Macro %s expected %d parameters, but got %d instead.", item->first.c_str(), item->second.GetNumParameters(), numParameters);
 											goto FinishParameters;
 										}
 										paramStart = sc.GetPos();

@@ -68,6 +68,47 @@ Scanner::~Scanner()
 	delete[] data;
 }
 
+// Here's my answer to the preprocessor screwing up line numbers. What we do is
+// after a new line in CheckForWhitespace, look for a comment in the form of
+// "/*meta:filename:line*/"
+void Scanner::CheckForMeta()
+{
+	if(scanPos+10 < length)
+	{
+		char metaCheck[8];
+		memcpy(metaCheck, data+scanPos, 7);
+		metaCheck[7] = 0;
+		if(strcmp(metaCheck, "/*meta:") == 0)
+		{
+			scanPos += 7;
+			int metaStart = scanPos;
+			int fileLength = 0;
+			int lineLength = 0;
+			while(scanPos < length)
+			{
+				char thisChar = data[scanPos];
+				char nextChar = scanPos+1 < length ? data[scanPos+1] : 0;
+				if(thisChar == '*' && nextChar == '/')
+				{
+					lineLength = scanPos-metaStart-1-fileLength;
+					scanPos += 2;
+					break;
+				}
+				if(thisChar == ':' && fileLength == 0)
+					fileLength = scanPos-metaStart;
+				scanPos++;
+			}
+			if(fileLength > 0 && lineLength > 0)
+			{
+				SetScriptIdentifier(string(data+metaStart, fileLength));
+				string lineNumber(data+metaStart+fileLength+1, lineLength);
+				line = atoi(lineNumber.c_str());
+				lineStart = scanPos;
+			}
+		}
+	}
+}
+
 void Scanner::CheckForWhitespace()
 {
 	int comment = 0; // 1 = till next new line, 2 = till end block
@@ -113,6 +154,7 @@ void Scanner::CheckForWhitespace()
 			if(cur == '\r' && next == '\n')
 				scanPos++;
 			IncrementLine();
+			CheckForMeta();
 		}
 		else if(cur == '/' && comment == 0)
 		{
@@ -462,25 +504,40 @@ void Scanner::MustGetToken(char token)
 	{
 		ExpandState();
 		if(token < TK_NumSpecialTokens && this->token < TK_NumSpecialTokens)
-			ScriptError("Expected '%s' but got '%s' instead.", TokenNames[token], TokenNames[this->token]);
+			ScriptMessage(Scanner::ERROR, "Expected '%s' but got '%s' instead.", TokenNames[token], TokenNames[this->token]);
 		else if(token < TK_NumSpecialTokens && this->token >= TK_NumSpecialTokens)
-			ScriptError("Expected '%s' but got '%c' instead.", TokenNames[token], this->token);
+			ScriptMessage(Scanner::ERROR, "Expected '%s' but got '%c' instead.", TokenNames[token], this->token);
 		else if(token >= TK_NumSpecialTokens && this->token < TK_NumSpecialTokens)
-			ScriptError("Expected '%c' but got '%s' instead.", token, TokenNames[this->token]);
+			ScriptMessage(Scanner::ERROR, "Expected '%c' but got '%s' instead.", token, TokenNames[this->token]);
 		else
-			ScriptError("Expected '%c' but got '%c' instead.", token, this->token);
+			ScriptMessage(Scanner::ERROR, "Expected '%c' but got '%c' instead.", token, this->token);
 	}
 }
 
-void Scanner::ScriptError(const char* error, ...) const
+void Scanner::ScriptMessage(MessageLevel level, const char* error, ...) const
 {
-	char* newMessage = new char[strlen(error) + 20];
-	sprintf(newMessage, "%d:%d:%s\n", GetLine(), GetLinePos(), error);
+	const char* messageLevel;
+	switch(level)
+	{
+		default:
+			messageLevel = "Notice";
+			break;
+		case WARNING:
+			messageLevel = "Warning";
+			break;
+		case ERROR:
+			messageLevel = "Error";
+	}
+
+	char* newMessage = new char[strlen(error) + scriptIdentifier.length() + 25];
+	sprintf(newMessage, "%s:%d:%d:%s: %s\n", scriptIdentifier.c_str(), GetLine(), GetLinePos(), messageLevel, error);
 	va_list list;
 	va_start(list, error);
 	vfprintf(stderr, newMessage, list);
 	va_end(list);
-	exit(0);
+
+	if(level == ERROR)
+		exit(0);
 }
 
 int Scanner::SkipLine()
@@ -489,13 +546,12 @@ int Scanner::SkipLine()
 	while(logicalPosition < length)
 	{
 		char thisChar = data[logicalPosition];
-		char nextChar = data[logicalPosition+1];
+		char nextChar = logicalPosition+1 < length ? data[logicalPosition+1] : 0;
 		if(thisChar == '\n' || thisChar == '\r')
 		{
 			ret = logicalPosition++; // Return the first newline character we see.
 			if(nextChar == '\r')
 				logicalPosition++;
-			IncrementLine();
 			CheckForWhitespace();
 			break;
 		}
