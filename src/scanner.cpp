@@ -161,6 +161,8 @@ bool Scanner::CheckToken(char token)
 void Scanner::ExpandState()
 {
 	logicalPosition = scanPos;
+	CheckForWhitespace();
+
 	str = nextState.str;
 	number = nextState.number;
 	decimal = nextState.decimal;
@@ -440,10 +442,8 @@ bool Scanner::GetNextToken(bool expandState)
 		}
 		if(expandState)
 			ExpandState();
-		CheckForWhitespace();
 		return true;
 	}
-	CheckForWhitespace();
 	nextState.token = TK_NoToken;
 	if(expandState)
 		ExpandState();

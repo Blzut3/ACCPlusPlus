@@ -36,6 +36,8 @@
 
 using namespace std;
 
+typedef map<string, const DefineConstant>::const_iterator DefineIterator;
+
 DefineConstant::DefineConstant(const std::string &name, const std::string &replacement, short numVars, const char* const varList[]) : name(name), replacement(replacement), numVars(numVars)
 {
 	if(numVars != 0)
@@ -43,8 +45,12 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 		// Define is a macro, so scan for identifiers and match it with the variables.
 		Scanner sc(replacement.c_str(), replacement.length());
 		int offset = 0;
+		bool quoteOnReplace = false;
 		while(sc.GetNextToken())
 		{
+			if(sc.token != TK_Identifier && quoteOnReplace)
+				quoteOnReplace = false;
+
 			if(sc.token == TK_Identifier)
 			{
 				for(short i = 0;i < numVars;i++)
@@ -52,9 +58,19 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 					if(sc.str.compare(varList[i]) == 0)
 					{
 						Replace r;
-						r.position = sc.GetLinePos() + offset;
+						r.position = sc.GetPos() + offset - sc.str.length();
 						r.index = i;
 						r.length = sc.str.length();
+
+						if(quoteOnReplace)
+						{
+							r.length--;
+
+							this->replacement.replace(sc.GetPos() + offset - sc.str.length() - 1, 1, 1, '"');
+							this->replacement.replace(sc.GetPos() + offset - 1, 1, 1, '"');
+							quoteOnReplace = false;
+						}
+
 						replaces.push_back(r);
 						break;
 					}
@@ -64,6 +80,12 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 			{
 				this->replacement.erase(sc.GetLinePos(), 2);
 				offset -= 2;
+			}
+			else if(sc.token == '#')
+			{
+				// This should be true if there's no whitespace.
+				if(sc.GetPos()-1 == sc.GetLinePos())
+					quoteOnReplace = true;
 			}
 		}
 	}
@@ -111,6 +133,8 @@ string Preprocessor::ProcessCode(const char* filename)
 
 	// Now we need to get each line.
 	int pos = 0;
+	int ignore = 0;
+	int ifLevel = 0;
 	while(sc.token != TK_NoToken)
 	{
 		if(sc.token == '#')
@@ -154,6 +178,32 @@ string Preprocessor::ProcessCode(const char* filename)
 			{
 				sc.MustGetToken(TK_StringConst);
 				out << ProcessCode(sc.str.c_str());
+				sc.SkipLine();
+			}
+			else if(sc.str.compare("ifdef") == 0 || sc.str.compare("ifndef") == 0)
+			{
+				bool invert = sc.str.compare("ifndef") == 0;
+
+				ifLevel++;
+				if(ignore > 0)
+					ignore++;
+				else
+				{
+					sc.MustGetToken(TK_Identifier);
+					DefineIterator item = constantMap.find(sc.str);
+					if((!invert && item == constantMap.end()) || (invert && item != constantMap.end()))
+						ignore++;
+				}
+				sc.SkipLine();
+			}
+			else if(sc.str.compare("endif") == 0)
+			{
+				ifLevel--;
+				if(ifLevel < 0)
+					sc.ScriptError("Unmatched #endif.\n");
+				if(ignore > 0)
+					ignore--;
+				sc.SkipLine();
 			}
 			out << "\n";
 			pos = sc.GetPos();
@@ -162,6 +212,13 @@ string Preprocessor::ProcessCode(const char* filename)
 		}
 		else
 		{
+			if(ignore > 0)
+			{
+				sc.SkipLine();
+				sc.GetNextToken();
+				continue;
+			}
+
 			int expectedLine = sc.GetLine();
 			do
 			{
@@ -170,7 +227,7 @@ string Preprocessor::ProcessCode(const char* filename)
 
 				if(sc.token == TK_Identifier)
 				{
-					map<string, const DefineConstant>::const_iterator item = constantMap.find(sc.str);
+					DefineIterator item = constantMap.find(sc.str);
 					if(item != constantMap.end())
 					{
 						if(item->second.GetNumParameters() > 0)
