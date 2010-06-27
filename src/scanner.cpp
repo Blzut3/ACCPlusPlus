@@ -552,6 +552,7 @@ int Scanner::SkipLine()
 			ret = logicalPosition++; // Return the first newline character we see.
 			if(nextChar == '\r')
 				logicalPosition++;
+			IncrementLine();
 			CheckForWhitespace();
 			break;
 		}

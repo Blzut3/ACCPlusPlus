@@ -114,7 +114,16 @@ void Preprocessor::AddDefine(const DefineConstant &constant)
 	constantMap.insert(pair<string, DefineConstant>(constant.GetName(), constant));
 }
 
-string Preprocessor::ProcessCode(const char* filename)
+void Preprocessor::GetImports(string* buffer) const
+{
+	unsigned int i = 0;
+	for(list<string>::const_iterator iter = importList.begin();iter != importList.end();iter++)
+	{
+		buffer[i++] = *iter;
+	}
+}
+
+string Preprocessor::ProcessCode(const char* filename, bool importing)
 {
 	const char* inBuffer = ReadFile(filename);
 	string in = inBuffer;
@@ -180,10 +189,25 @@ string Preprocessor::ProcessCode(const char* filename)
 					delete[] varList[i];
 				delete[] varList;
 			}
-			else if(sc.str.compare("include") == 0)
+			else if(sc.str.compare("library") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
-				out << "/*meta:" << sc.str.c_str() << ":1*/" << ProcessCode(sc.str.c_str());
+				if(!importing)
+					libName = sc.str;
+				else
+					importList.push_back(sc.str);
+			}
+			else if(sc.str.compare("include") == 0 || sc.str.compare("import") == 0)
+			{
+				bool import = sc.str.compare("import") == 0;
+				sc.MustGetToken(TK_StringConst);
+				// We will use import blocks to simply preprocessing work.
+				// Note that we don't need to enter an import block if we're already in one.
+				if(import && !importing)
+					out << "import{";
+				out << "/*meta:" << sc.str.c_str() << ":1*/" << ProcessCode(sc.str.c_str(), import);
+				if(import && !importing)
+					out << "}";
 				sc.SkipLine();
 			}
 			else if(sc.str.compare("ifdef") == 0 || sc.str.compare("ifndef") == 0)
@@ -270,7 +294,7 @@ string Preprocessor::ProcessCode(const char* filename)
 											break;
 									case ',':
 										paramEnd = sc.GetPos()-1;
-										paramList[numParameters] = new char[paramEnd-paramStart];
+										paramList[numParameters] = new char[paramEnd-paramStart+1];
 										strcpy(paramList[numParameters], in.substr(paramStart, paramEnd-paramStart).c_str());
 										numParameters++;
 										if(numParameters > item->second.GetNumParameters())
@@ -287,6 +311,8 @@ string Preprocessor::ProcessCode(const char* filename)
 								}
 							}
 						FinishParameters:
+							if(numParameters != item->second.GetNumParameters())
+								sc.ScriptMessage(Scanner::ERROR, "Macro %s requires %d parameters, but got %d instead.", item->first.c_str(), item->second.GetNumParameters(), numParameters); 
 							out << in.substr(pos, macroStart-pos-item->first.length()) << item->second.DoReplace(paramList);
 							for(int i = 0;i < item->second.GetNumParameters();i++)
 								delete[] paramList[i];

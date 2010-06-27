@@ -59,9 +59,16 @@ class Preprocessor
 {
 	public:
 		void		AddDefine(const DefineConstant &constant);
-		std::string	ProcessCode(const char* filename);
+		std::string	ProcessCode(const char* filename, bool importing=false);
+
+		const std::string	GetLibraryName() const { return libName; }
+		unsigned int		GetNumImports() const { return importList.size(); }
+		void				GetImports(std::string* buffer) const;
 	protected:
 		std::map<std::string, const DefineConstant>	constantMap;
+
+		std::string				libName;
+		std::list<std::string>	importList;
 };
 
 #endif /* __PREPROCESSOR_H__ */

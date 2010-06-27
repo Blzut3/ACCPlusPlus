@@ -26,7 +26,9 @@
 */
 
 #include <iostream>
+#include <list>
 #include <fstream>
+#include <sstream>
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
@@ -36,26 +38,58 @@
 
 using namespace std;
 
+list<string> includeDirs;
+
+ByteCodeFormat g_format = FORMAT_ZDOOM;
+Language g_language = LANG_ACSPP;
 bool g_verbose = true;
 
-void Error(const char* error, ...)
+void Print(MessageLevel level, const char* error, ...)
 {
-	char* errorMsg = new char[strlen(error) + 8];
-	sprintf(errorMsg, "Error: %s\n", error);
+	static const char* const levelNames[] = {"Notice", "Warning", "Error"};
+
+	char* errorMsg = new char[strlen(error) + 10];
+	sprintf(errorMsg, "%s: %s\n", levelNames[level], error);
 	va_list list;
 	va_start(list, error);
 	vfprintf(stderr, errorMsg, list);
 	va_end(list);
 	delete[] errorMsg;
-	exit(0);
+	if(level == ML_ERROR)
+		exit(0);
 }
 
 const char* ReadFile(const char* filename)
 {
-	ifstream in(filename, ios_base::binary|ios_base::in);
+	// If the file is "-" read from stdin
+	if(strcmp(filename, "-") == 0)
+	{
+		stringstream tmp(stringstream::out);
+		char buffer[1024];
+		streamsize inSize = 0;
+		while(true)
+		{
+			cin.get(buffer, 1024, '\0');
+			if(buffer[0] == '\0')
+				break;
+			tmp.write(buffer, strlen(buffer));
+		}
+		char* inBuffer = new char[tmp.str().length()+1];
+		strcpy(inBuffer, tmp.str().c_str());
+		inBuffer[tmp.str().length()] = 0;
+		return inBuffer;
+	}
+
+	ifstream in;
+	for(list<string>::const_iterator iter = includeDirs.begin();iter != includeDirs.end();iter++)
+	{
+		in.open((*iter + "/" + filename).c_str(), ios_base::binary|ios_base::in);
+		if(in.is_open())
+			break;
+	}
 	if(!in.is_open())
 	{
-		Error("Could not open \"%s\".\n", filename);
+		Print(ML_ERROR, "Could not open \"%s\".", filename);
 		return NULL;
 	}
 	in.seekg(0, ios_base::end);
@@ -67,7 +101,7 @@ const char* ReadFile(const char* filename)
 	if(in.fail())
 	{
 		delete[] inBuffer;
-		Error("Could not read from \"%s\"\n", filename);
+		Print(ML_ERROR, "Could not read from \"%s\"", filename);
 		return NULL;
 	}
 	in.close();
@@ -75,24 +109,192 @@ const char* ReadFile(const char* filename)
 	return inBuffer;
 }
 
+void WriteFile(const char* filename, const char* data, int size)
+{
+	// "-" is stdout
+	if(strcmp(filename, "-") == 0)
+	{
+		cout << data;
+		return;
+	}
+
+	ofstream out(filename, ios_base::binary|ios_base::out);
+	if(!out.is_open())
+	{
+		Print(ML_ERROR, "Could not open \"%s\".", filename);
+		return;
+	}
+	out.write(data, size == -1 ? strlen(data) : size);
+	if(out.fail())
+		Print(ML_ERROR, "Could not write to \"%s\".", filename);
+	out.close();
+}
+
 int main(int argc, char* argv[])
 {
 	if(argc <= 1)
 	{
-		cout << "ACS++ Compiler: no input files.\n";
+		Print(ML_NOTICE, "ACS++ Compiler: no input files.");
 		return 0;
 	}
 
-	const char* inFile = NULL;
-	for(int i = 1;i < argc;i++)
-	{
-		inFile = argv[i]; // To expand later.
-	}
+	bool preprocess = true;
+	bool compile = true;
+
+	includeDirs.push_back(".");
 
 	Preprocessor preprocessor;
-	preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
-	string outBuffer = preprocessor.ProcessCode(inFile);
 
-	cout << outBuffer;
+	const char* inFile = NULL;
+	const char* outFile = NULL;
+	char* deleteFile = NULL; // In case we generate a name for outFile, we can delete[] it later.
+	for(int i = 1;i < argc;i++)
+	{
+		// Just to keep things tidy
+		#define CHECKNEXTARG if(++i >= argc) break
+		if(argv[i][0] == '-' && argv[i][1] != '-')
+		{
+			switch(argv[i][1])
+			{
+				default:
+					Print(ML_WARNING, "Unknown parameter \"-%c\"!", argv[i][1]);
+					break;
+				case 'i':
+					CHECKNEXTARG;
+				case '\0': // "-" probably means use stdin for input.
+					inFile = argv[i];
+					break;
+				case 'o':
+					CHECKNEXTARG;
+					outFile = argv[i];
+					break;
+				case 'D':
+				{
+					string extDefine(argv[i] + 2);
+					int equals = extDefine.find_first_of('=');
+					if(equals == string::npos)
+						preprocessor.AddDefine(DefineConstant(extDefine, "", 0, NULL));
+					else
+						preprocessor.AddDefine(DefineConstant(extDefine.substr(0, equals), extDefine.substr(equals+1), 0, NULL));
+					break;
+				}
+				case 'c':
+					// Is there a compile only option is GCC? I couldn't find
+					// one outside of using the file extension '.i'
+					preprocess = false;
+					break;
+				case 'E':
+					compile = false;
+					break;
+				case 'h':
+					g_format = FORMAT_HEXEN;
+					break;
+				case 'I':
+					if(argv[i][2] != '\0')
+						includeDirs.push_back(argv[i] + 2);
+					break;
+				case 'v':
+					g_verbose = true;
+					break;
+				case 'x':
+					CHECKNEXTARG;
+					if(strcmp(argv[i], "acs") == 0)
+						g_language = LANG_ACS;
+					else if(strcmp(argv[i], "acs++") == 0)
+						g_language = LANG_ACSPP;
+					else
+						Print(ML_ERROR, "Unknown language \"%s\".", argv[i]);
+			}
+		}
+		else if(argv[i][0] == '-' && argv[i][1] == '-')
+		{
+			if(strcmp(argv[i], "--verbose") == 0)
+				g_verbose = true;
+			else if(strcmp(argv[i], "--format") == 0)
+			{
+				CHECKNEXTARG;
+				if(strcmp(argv[i], "hexen") == 0)
+					g_format = FORMAT_HEXEN;
+				else if(strcmp(argv[i], "zdoom") == 0)
+					g_format = FORMAT_ZDOOM;
+				else
+					Print(ML_ERROR, "Unkown byte code format \"%s\".", argv[i]);
+			}
+			else if(strcmp(argv[i], "--help") == 0)
+			{
+				cout << "Usage: acc++ [options] file...\n"
+					"Options:\n"
+					"  -c                Compile only, do not preprocess.\n"
+					"  -D<const>=<value> Add preprocessor constant.\n"
+					"  -E                Preprocess only, do not compile.\n"
+					"  --format <fmt>    Switches between bytecode formats:\n"
+					"        hexen - \"ACS\\0\"\n"
+					"        zdoom - \"ACSe\"\n"
+					"  -h                Enable hexen compatibility.\n"
+					"  -I<dir>           Add include path.\n"
+					"  -i <file>         Use the specified file for input (- for stdin)\n"
+					"  -o <file>         Use the specified file for output (- for stdout)\n"
+					"  -v or --verbose   Enable verbose error messages.\n"
+					"  -x <lang>         Change the language, valid values are:\n"
+					"        acs\n"
+					"        acs++\n"
+					"\n"
+					"Writen by Braden \"Blzut3\" Obrzut\n"
+					"http://bitowl.com\n";
+			}
+		}
+		else
+			inFile = argv[i];
+	}
+
+	if(outFile == NULL)
+	{
+		string inFilename = inFile;
+		int ext = inFilename.find_last_of('.');
+		if(ext == string::npos)
+		{
+			deleteFile = new char[inFilename.length()+3];
+			strcpy(deleteFile, inFile);
+		}
+		else
+		{
+			inFilename = inFilename.substr(0, ext);
+			deleteFile = new char[inFilename.length()+3];
+			strcpy(deleteFile, inFilename.c_str());
+		}
+		strcat(deleteFile, ".o");
+		outFile = deleteFile;
+	}
+
+	preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
+	preprocessor.AddDefine(DefineConstant(g_language == LANG_ACSPP ? "LANG_ACSPP" : "LANG_ACS", "1", 0, NULL));
+	string outBuffer;
+	if(preprocess)
+		outBuffer = preprocessor.ProcessCode(inFile);
+	else
+	{
+		const char* tmp = ReadFile(inFile);
+		outBuffer = tmp;
+		delete[] tmp;
+	}
+
+	if(g_verbose)
+	{
+		if(!preprocessor.GetLibraryName().empty())
+			Print(ML_NOTICE, "Exporting as library \"%s\".", preprocessor.GetLibraryName().c_str());
+		if(preprocessor.GetNumImports() > 0)
+		{
+			string* imports = new string[preprocessor.GetNumImports()];
+			preprocessor.GetImports(imports);
+			for(unsigned int i = 0;i < preprocessor.GetNumImports();i++)
+				Print(ML_NOTICE, "Importing library \"%s\".", imports[i].c_str());
+			delete[] imports;
+		}
+	}
+
+	WriteFile(outFile, outBuffer.c_str());
+
+	if(deleteFile != NULL)
+		delete[] deleteFile;
 	return 0;
 }

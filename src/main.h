@@ -28,9 +28,31 @@
 #ifndef __MAIN_H__
 #define __MAIN_H__
 
-void		Error(const char* error, ...);
-const char*	ReadFile(const char* filename);
+enum ByteCodeFormat
+{
+	FORMAT_ZDOOM,
+	FORMAT_HEXEN
+};
 
+enum Language
+{
+	LANG_ACSPP,
+	LANG_ACS
+};
+
+enum MessageLevel
+{
+	ML_NOTICE,
+	ML_WARNING,
+	ML_ERROR
+};
+
+void		Print(MessageLevel level, const char* error, ...);
+const char*	ReadFile(const char* filename);
+void		WriteFile(const char* filename, const char* data, int size=-1);
+
+extern ByteCodeFormat g_format;
+extern Language g_language;
 extern bool	g_verbose;
 
 #endif /* __MAIN_H__ */

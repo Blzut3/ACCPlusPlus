@@ -1,0 +1,204 @@
+// zspecial.acs - ACC++
+
+#define __SPECIAL0(x,y) asm function void y(int arg1) { lspec1direct x,0 }
+#define __SPECIAL1(x,y) asm function void y(int arg1) { push arg1 lspec1 x }
+#define __SPECIAL2(x,y) asm function void y(int arg1, int arg2) { push arg2 push arg1 lspec2 x }
+#define __SPECIAL3(x,y) asm function void y(int arg1, int arg2, int arg3) { push arg3 push arg2 push arg1 lspec3 x }
+#define __SPECIAL4(x,y) asm function void y(int arg1, int arg2, int arg3, int arg4) { push arg4 push arg3 push arg2 push arg1 lspec4 x }
+#define __SPECIAL5(x,y) asm function void y(int arg1, int arg2, int arg3, int arg4, int arg5) { push arg5 push arg4 push arg3 push arg2 push arg1 lspec5 x }
+
+__SPECIAL3(2, Polyobj_RotateLeft)
+__SPECIAL3(3, Polyobj_RotateRight)
+__SPECIAL4(4, Polyobj_Move)
+__SPECIAL4(6, Polyobj_MoveTimes8)
+__SPECIAL4(7, Polyobj_DoorSwing)
+__SPECIAL5(8, Polyobj_DoorSlide)
+__SPECIAL0(9, Line_Horizon)
+__SPECIAL2(10, Door_Close)
+__SPECIAL2(11, Door_Open) // 3
+__SPECIAL3(12, Door_Raise) // 4
+__SPECIAL4(13, Door_LockedRaise) // 5
+__SPECIAL3(14, Door_Animated)
+__SPECIAL0(15, Autosave)
+__SPECIAL1(17, Thing_Raise)
+__SPECIAL1(18, StartConversation) // 2
+__SPECIAL1(19, Thing_Stop)
+__SPECIAL3(20, Floor_LowerByValue)
+__SPECIAL2(21, Floor_LowerToLowest)
+__SPECIAL2(22, Floor_LowerToNearest)
+__SPECIAL3(23, Floor_RaiseByValue)
+__SPECIAL2(24, Floor_RaiseToHighest)
+__SPECIAL2(25, Floor_RaiseToNearest)
+__SPECIAL5(26, Stairs_BuildDown)
+__SPECIAL5(27, Stairs_BuildUp)
+__SPECIAL3(28, Floor_RaiseAndCrush) // 4
+__SPECIAL3(29, Pillar_Build)
+__SPECIAL4(30, Pillar_Open)
+__SPECIAL4(31, Stairs_BuildDownSync)
+__SPECIAL4(32, Stairs_BuildUpSync)
+__SPECIAL0(33, ForceField)
+__SPECIAL1(34, ClearForceField)
+__SPECIAL3(35, Floor_RaiseByValueTimes8)
+__SPECIAL3(36, Floor_LowerByValueTimes8)
+__SPECIAL3(37, Floor_MoveToValue) // 4
+__SPECIAL5(38, Ceiling_Waggle)
+__SPECIAL2(39, Teleport_ZombieChanger)
+__SPECIAL3(40, Ceiling_LowerByValue)
+__SPECIAL3(41, Ceiling_RaiseByValue)
+__SPECIAL3(42, Ceiling_CrushAndRaise) // 4
+__SPECIAL3(43, Ceiling_LowerAndCrush) // 4
+__SPECIAL1(44, Ceiling_CrushStop)
+__SPECIAL3(45, Ceiling_CrushRaiseAndStay) // 4
+__SPECIAL1(46, Floor_CrushStop)
+__SPECIAL3(47, Ceiling_MoveToValue) // 4
+__SPECIAL0(49, GlassBreak) // 1
+__SPECIAL4(51, Sector_SetLink)
+__SPECIAL5(52, Scroll_Wall)
+__SPECIAL5(53, Line_SetTextureOffset)
+__SPECIAL3(54, Sector_ChangeFlags)
+__SPECIAL5(56, Line_SetTextureScale)
+__SPECIAL3(60, Plat_PerpetualRaise)
+__SPECIAL1(61, Plat_Stop)
+__SPECIAL3(62, Plat_DownWaitUpStay)
+__SPECIAL4(63, Plat_DownByValue)
+__SPECIAL3(64, Plat_UpWaitDownStay)
+__SPECIAL4(65, Plat_UpByValue)
+__SPECIAL3(66, Floor_LowerInstant)
+__SPECIAL3(67, Floor_RaiseInstant)
+__SPECIAL4(68, Floor_MoveToValueTimes8)
+__SPECIAL4(69, Ceiling_MoveToValueTimes8)
+__SPECIAL1(70, Teleport) // 3
+__SPECIAL1(71, Teleport_NoFog) // 3
+__SPECIAL2(72, ThrustThing) // 4
+__SPECIAL1(73, DamageThing)
+__SPECIAL2(74, Teleport_NewMap) // 3
+__SPECIAL0(75, Teleport_EndGame)
+__SPECIAL3(76, TeleportOther)
+__SPECIAL5(77, TeleportGroup)
+__SPECIAL4(78, TeleportInSector) // 5
+__SPECIAL2(80, ACS_Execute) // 5
+__SPECIAL2(81, ACS_Suspend)
+__SPECIAL2(82, ACS_Terminate)
+__SPECIAL5(83, ACS_LockedExecute)
+__SPECIAL1(84, ACS_ExecuteWithResult) // 4
+__SPECIAL5(85, ACS_LockedExecuteDoor)
+__SPECIAL3(90, Polyobj_OR_RotateLeft)
+__SPECIAL3(91, Polyobj_OR_RotateRight)
+__SPECIAL4(92, Polyobj_OR_Move)
+__SPECIAL4(93, Polyobj_OR_MoveTimes8)
+__SPECIAL4(94, Pillar_BuildAndCrush) // 5
+__SPECIAL3(95, FloorAndCeiling_LowerByValue)
+__SPECIAL3(96, FloorAndCeiling_RaiseByValue)
+__SPECIAL1(109, Light_ForceLightning)
+__SPECIAL2(110, Light_RaiseByValue)
+__SPECIAL2(111, Light_LowerByValue)
+__SPECIAL2(112, Light_ChangeToValue)
+__SPECIAL3(113, Light_Fade)
+__SPECIAL4(114, Light_Glow)
+__SPECIAL3(115, Light_Flicker)
+__SPECIAL5(116, Light_Strobe)
+__SPECIAL1(117, Light_Stop)
+__SPECIAL2(119, Thing_Damage) // 3
+__SPECIAL5(120, Radius_Quake)
+__SPECIAL2(125, Thing_Move) // 3
+__SPECIAL5(127, Thing_SetSpecial)
+__SPECIAL4(128, ThrustThingZ)
+__SPECIAL0(129, UsePuzzleItem)
+__SPECIAL1(130, Thing_Activate)
+__SPECIAL1(131, Thing_Deactivate)
+__SPECIAL1(132, Thing_Remove)
+__SPECIAL1(133, Thing_Destroy) // 2
+__SPECIAL5(134, Thing_Projectile)
+__SPECIAL3(135, Thing_Spawn) // 4
+__SPECIAL5(136, Thing_ProjectileGravity)
+__SPECIAL3(137, Thing_SpawnNoFog) // 4
+__SPECIAL5(138, Floor_Waggle)
+__SPECIAL2(139, Thing_SpawnFacing) // 4
+__SPECIAL2(140, Sector_ChangeSound)
+__SPECIAL2(143, Player_RemoveItem)
+__SPECIAL2(144, Player_GiveItem)
+__SPECIAL1(145, Player_SetTeam)
+__SPECIAL2(152, Team_Score)
+__SPECIAL3(153, Team_GivePoints)
+__SPECIAL2(154, Teleport_NoStop) // 3
+__SPECIAL1(158, FS_Execute) // 4
+__SPECIAL3(159, Sector_SetPlaneReflection)
+__SPECIAL5(169, Generic_Crusher2)
+__SPECIAL3(170, Sector_SetCeilingScale2)
+__SPECIAL3(171, Sector_SetFloorScale2)
+__SPECIAL3(172, Plat_UpNearestWaitDownStay)
+__SPECIAL2(173, NoiseAlert)
+__SPECIAL4(174, SendToCommunicator)
+__SPECIAL5(175, Thing_ProjectileIntercept)
+__SPECIAL2(176, Thing_ChangeTID)
+__SPECIAL2(177, Thing_Hate) // 3
+__SPECIAL4(178, Thing_ProjectileAimed) // 5
+__SPECIAL1(179, ChangeSkill)
+__SPECIAL2(180, Thing_SetTranslation)
+__SPECIAL0(182, Line_Mirror)
+__SPECIAL2(183, Line_AlignCeiling)
+__SPECIAL2(184, Line_AlignFloor)
+__SPECIAL3(185, Sector_SetRotation)
+__SPECIAL5(186, Sector_SetCeilingPanning)
+__SPECIAL5(187, Sector_SetFloorPanning)
+__SPECIAL5(188, Sector_SetCeilingScale)
+__SPECIAL5(189, Sector_SetFloorScale)
+__SPECIAL3(191, SetPlayerProperty)
+__SPECIAL2(192, Ceiling_LowerToHighestFloor)
+__SPECIAL3(193, Ceiling_LowerInstant)
+__SPECIAL3(194, Ceiling_RaiseInstant)
+__SPECIAL4(195, Ceiling_CrushRaiseAndStayA) // 5
+__SPECIAL4(196, Ceiling_CrushAndRaiseA) // 5
+__SPECIAL4(197, Ceiling_CrushAndRaiseSilentA) // 5
+__SPECIAL3(198, Ceiling_RaiseByValueTimes8)
+__SPECIAL3(199, Ceiling_LowerByValueTimes8)
+__SPECIAL5(200, Generic_Floor)
+__SPECIAL5(201, Generic_Ceiling)
+__SPECIAL5(202, Generic_Door)
+__SPECIAL5(203, Generic_Lift)
+__SPECIAL5(204, Generic_Stairs)
+__SPECIAL5(205, Generic_Crusher)
+__SPECIAL4(206, Plat_DownWaitUpStayLip) // 5
+__SPECIAL4(207, Plat_PerpetualRaiseLip)
+__SPECIAL2(208, TranslucentLine) // 3
+__SPECIAL4(212, Sector_SetColor) // 5
+__SPECIAL4(213, Sector_SetFade)
+__SPECIAL3(214, Sector_SetDamage)
+__SPECIAL2(215, Teleport_Line)
+__SPECIAL3(216, Sector_SetGravity)
+__SPECIAL5(217, Stairs_BuildUpDoom)
+__SPECIAL4(218, Sector_SetWind)
+__SPECIAL2(219, Sector_SetFriction)
+__SPECIAL4(220, Sector_SetCurrent)
+__SPECIAL5(221, Scroll_Texture_Both)
+__SPECIAL4(223, Scroll_Floor)
+__SPECIAL4(224, Scroll_Ceiling)
+__SPECIAL2(226, ACS_ExecuteAlways) // 5
+__SPECIAL2(228, Plat_RaiseAndStayTx0)
+__SPECIAL3(229, Thing_SetGoal) // 4
+__SPECIAL3(230, Plat_UpByValueStayTx)
+__SPECIAL1(231, Plat_ToggleCeiling)
+__SPECIAL3(232, Light_StrobeDoom)
+__SPECIAL1(233, Light_MinNeighbor)
+__SPECIAL1(234, Light_MaxNeighbor)
+__SPECIAL1(235, Floor_TransferTrigger)
+__SPECIAL1(236, Floor_TransferNumeric)
+__SPECIAL3(237, ChangeCamera)
+__SPECIAL2(238, Floor_RaiseToLowestCeiling)
+__SPECIAL3(239, Floor_RaiseByValueTxTy)
+__SPECIAL2(240, Floor_RaiseByTexture)
+__SPECIAL2(241, Floor_LowerToLowestTxTy)
+__SPECIAL3(242, Floor_LowerToHighest)
+__SPECIAL1(243, Exit_Normal)
+__SPECIAL1(244, Exit_Secret)
+__SPECIAL2(245, Elevator_RaiseToNearest)
+__SPECIAL2(246, Elevator_MoveToFloor)
+__SPECIAL2(247, Elevator_LowerToNearest)
+__SPECIAL1(248, HealThing) // 2
+__SPECIAL3(249, Door_CloseWaitOpen) // 4
+__SPECIAL3(250, Floor_Donut)
+__SPECIAL3(251, FloorAndCeiling_LowerRaise)
+__SPECIAL2(252, Ceiling_RaiseToNearest)
+__SPECIAL2(253, Ceiling_LowerToLowest)
+__SPECIAL2(254, Ceiling_LowerToFloor)
+__SPECIAL4(255, Ceiling_CrushRaiseAndStaySilA) // 5
