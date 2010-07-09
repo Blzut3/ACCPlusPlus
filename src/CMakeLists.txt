@@ -1,4 +1,5 @@
 add_executable(acc++
+	assembler.cpp
 	main.cpp
 	preprocessor.cpp
 	scanner.cpp

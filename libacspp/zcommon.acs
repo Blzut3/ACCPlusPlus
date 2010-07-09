@@ -1,2 +1,4 @@
-#include "zspecial.acs"
-#include "zdefs.acs"
+#include "mnemonics.inc"
+
+//#include "zspecial.acs"
+//#include "zdefs.acs"

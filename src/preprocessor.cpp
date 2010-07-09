@@ -26,7 +26,6 @@
 */
 
 #include <cstring>
-#include <iostream>
 #include <sstream>
 #include <stack>
 
@@ -149,7 +148,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing)
 	{
 		if(sc.token == '#')
 		{
-			if(pos != sc.GetPos())
+			if(pos != sc.GetPos() && ignore == 0)
 			{
 				out << in.substr(pos, sc.GetPos()-pos-1);
 			}
@@ -184,7 +183,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing)
 				int subend = sc.SkipLine();
 				AddDefine(DefineConstant(name.c_str(), in.substr(substart, subend-substart), numVars, varList));
 				if(g_verbose)
-					cout << "Adding Define: " << name.c_str() << " as \"" << in.substr(substart, subend-substart) << "\".\n";
+					Print(ML_NOTICE, "Adding Define: %s as \"%s\".", name.c_str(), in.substr(substart, subend-substart).c_str());
 				for(short i = 0;i < numVars;i++)
 					delete[] varList[i];
 				delete[] varList;
@@ -246,7 +245,8 @@ string Preprocessor::ProcessCode(const char* filename, bool importing)
 				sc.ScriptMessage(Scanner::WARNING, "%s", sc.str.c_str());
 				sc.SkipLine();
 			}
-			out << "\n/*meta:" << filename << ":" << sc.GetLine() + 1 << "*/";
+			if(ignore == 0)
+				out << "\n/*meta:" << filename << ":" << sc.GetLine() + 1 << "*/";
 			pos = sc.GetPos();
 			sc.GetNextToken();
 			continue;

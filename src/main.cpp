@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "assembler.h"
 #include "main.h"
 #include "preprocessor.h"
 
@@ -139,7 +140,8 @@ int main(int argc, char* argv[])
 	}
 
 	bool preprocess = true;
-	bool compile = true;
+	// NOTE: Set this to true once the compiler is ready.
+	bool compile = false;// true;
 
 	includeDirs.push_back(".");
 
@@ -267,7 +269,10 @@ int main(int argc, char* argv[])
 	}
 
 	preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
-	preprocessor.AddDefine(DefineConstant(g_language == LANG_ACSPP ? "LANG_ACSPP" : "LANG_ACS", "1", 0, NULL));
+	if(compile)
+		preprocessor.AddDefine(DefineConstant(g_language == LANG_ACSPP ? "LANG_ACSPP" : "LANG_ACS", "1", 0, NULL));
+	else
+		preprocessor.AddDefine(DefineConstant("LANG_ASM", "1", 0, NULL));
 	string outBuffer;
 	if(preprocess)
 		outBuffer = preprocessor.ProcessCode(inFile);
@@ -293,6 +298,11 @@ int main(int argc, char* argv[])
 	}
 
 	WriteFile(outFile, outBuffer.c_str());
+
+	Assembler assembler;
+	assembler.Assemble(outBuffer);
+
+//	WriteFile(outFile, outBuffer.c_str());
 
 	if(deleteFile != NULL)
 		delete[] deleteFile;
