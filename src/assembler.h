@@ -45,11 +45,16 @@ class Assembler
 	protected:
 		void	ParseMnemonic(Scanner &sc, bool direct);
 
+		class ByteCode;
+		ByteCode	*code[2]; // 0 = end, 1 = start
+
 	private:
 		struct Instruction;
 		typedef std::map<std::string, Instruction *> InstructionMap;
+		typedef std::map<std::string, ByteCode *> LabelIndex;
 		static const Instruction instructions[];
-		InstructionMap instructionMap;
+		InstructionMap	instructionMap;
+		LabelIndex		labelIndex;
 
 		Instruction	*InstructionByMnemonic(const std::string &name);
 };

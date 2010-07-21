@@ -43,7 +43,7 @@ list<string> includeDirs;
 
 ByteCodeFormat g_format = FORMAT_ZDOOM;
 Language g_language = LANG_ACSPP;
-bool g_verbose = true;
+bool g_verbose = false;
 
 void Print(MessageLevel level, const char* error, ...)
 {

@@ -30,8 +30,16 @@
 #include "scanner.h"
 
 #include <algorithm>
+#include <cstring>
 
 using namespace std;
+
+// Helper ----------------------------------------------------------------------
+
+inline void ToUpper(string &str)
+{
+	transform(str.begin(), str.end(), str.begin(), ::toupper);
+}
 
 // Instructions ----------------------------------------------------------------
 
@@ -49,6 +57,8 @@ struct Assembler::Instruction
 		unsigned int	opcode;
 		string			name;
 		unsigned char	args;
+		bool			argsVariable;
+		string			argFormat;
 
 		bool			direct;
 		Instruction		*alternate;
@@ -63,16 +73,84 @@ const Assembler::Instruction Assembler::instructions[] =
 
 //InstructionMap Assembler::instructionMap;
 
+// Linked List structure for assembled code.
+class Assembler::ByteCode
+{
+	public:
+		ByteCode() : opcode(NULL), offset(0), next(NULL)
+		{
+		}
+		~ByteCode()
+		{
+			if(args != NULL)
+				delete[] args;
+
+			if(next != NULL)
+				delete next;
+		}
+
+		void			Allocate(Assembler::Instruction *opcode)
+		{
+			this->opcode = opcode;
+			args = new int[opcode->args];
+			numArgs = opcode->args;
+		}
+
+		void			AllocateArgumentSpace(unsigned int numIndex)
+		{
+			int* newArgs = new int[numArgs + args[numIndex]];
+			memcpy(newArgs, args, opcode->args*sizeof(int));
+			delete[] args;
+			args = newArgs;
+		}
+
+		unsigned int	GetOffset() const
+		{
+			return offset;
+		}
+
+		ByteCode		*Next()
+		{
+			// Nothing here, so don't waste space.
+			if(opcode == NULL)
+				return this;
+
+			if(next == NULL)
+			{
+				next = new ByteCode();
+				next->offset = offset + 4*opcode->args;
+			}
+			return next;
+		}
+
+		void			SetArgument(unsigned int index, int value)
+		{
+			args[index] = value;
+		}
+
+	protected:
+		const Assembler::Instruction *opcode;
+		unsigned int			numArgs;
+		int*					args;
+		unsigned int			offset;
+
+		Assembler::ByteCode		*next;
+};
+
 // Data Types ------------------------------------------------------------------
 
 // Assembler -------------------------------------------------------------------
 
 Assembler::Assembler()
 {
+	code[0] = code[1] = new ByteCode();
 }
 
 Assembler::~Assembler()
 {
+	if(code[0] != NULL)
+		delete code[0];
+
 	for(InstructionMap::iterator iter = instructionMap.begin();iter != instructionMap.end();iter++)
 	{
 		delete iter->second;
@@ -102,16 +180,43 @@ void Assembler::Assemble(Scanner &sc)
 				continue;
 			}
 
-			transform(sc.str.begin(), sc.str.end(), sc.str.begin(), ::toupper);
+			// If we get a colon we have a label
+			if(sc.CheckToken(':'))
+			{
+				labelIndex[sc.str] = code[0]->Next();
+				continue;
+			}
+
+			ToUpper(sc.str);
 			Instruction *instr = InstructionByMnemonic(sc.str);
 			if(instr == NULL)
 				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", sc.str.c_str());
-			for(unsigned char i = 0;i < instr->args;i++)
-			{
-				sc.MustGetToken(TK_IntConst);
 
-				if(i != instr->args-1)
+			// Create our code storage.
+			code[0] = code[0]->Next();
+			code[0]->Allocate(instr);
+			unsigned char i = 0;
+			int lastValue = 0;
+			for(string::iterator iter = instr->argFormat.begin();iter != instr->argFormat.end();iter++)
+			{
+				if(*iter == '-')
+				{
+					code[0]->AllocateArgumentSpace(i - 1);
+					while(lastValue-- > 0)
+					{
+						sc.MustGetToken(',');
+						sc.MustGetToken(TK_IntConst);
+						code[0]->SetArgument(i++, sc.number);
+					}
+					continue;
+				}
+
+				if(i != 0)
 					sc.MustGetToken(',');
+
+				sc.MustGetToken(TK_IntConst);
+				lastValue = sc.number;
+				code[0]->SetArgument(i++, lastValue);
 			}
 		}
 		else if(sc.token == '}')
@@ -136,8 +241,11 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	instruction->opcode = sc.number;
 	instruction->direct = direct;
 	instruction->alternate = NULL;
+	instruction->args = 0;
+	instruction->argsVariable = false;
 
 	sc.MustGetToken(TK_Identifier);
+	ToUpper(sc.str);
 	instruction->name = sc.str;
 
 	if(g_verbose)
@@ -149,6 +257,7 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 		sc.MustGetToken(',');
 		sc.MustGetToken(TK_Identifier);
 
+		ToUpper(sc.str);
 		Instruction *parent = InstructionByMnemonic(sc.str);
 		if(parent == NULL)
 			sc.ScriptMessage(Scanner::ERROR, "Could not find mnemonic '%s', did you define it first?", sc.str.c_str());
@@ -159,8 +268,32 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	}
 
 	sc.MustGetToken(',');
-	sc.MustGetToken(TK_IntConst);
-	instruction->args = sc.number;
+	// Scan the args format string and collect some information.
+	sc.MustGetToken(TK_StringConst);
+	instruction->argFormat = sc.str;
+	bool first = true;
+	for(string::iterator iter = sc.str.begin();iter != sc.str.end();iter++)
+	{
+		switch(*iter)
+		{
+			case '-':
+				if(first)
+					sc.ScriptMessage(Scanner::ERROR, "Variable parameter can not be first.");
+				else if(instruction->argsVariable)
+					sc.ScriptMessage(Scanner::ERROR, "Only one variable parameter is supported.");
+				instruction->argsVariable = true;
+				break;
+			case 'I':
+			case 'S':
+			case 'B':
+				instruction->args++;
+				break;
+			default:
+				sc.ScriptMessage(Scanner::ERROR, "Mnemonic parameters must be either 'B', 'S', 'I', or '-'.");
+				break;
+		}
+		first = false;
+	}
 
 	instructionMap.insert(InstructionMap::value_type(instruction->name, instruction));
 }
