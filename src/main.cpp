@@ -142,6 +142,7 @@ int main(int argc, char* argv[])
 	bool preprocess = true;
 	// NOTE: Set this to true once the compiler is ready.
 	bool compile = false;// true;
+	bool assemble = true;
 
 	includeDirs.push_back(".");
 
@@ -188,6 +189,9 @@ int main(int argc, char* argv[])
 				case 'E':
 					compile = false;
 					break;
+				case 'S':
+					assemble = false;
+					break;
 				case 'h':
 					g_format = FORMAT_HEXEN;
 					break;
@@ -229,6 +233,7 @@ int main(int argc, char* argv[])
 					"  -c                Compile only, do not preprocess.\n"
 					"  -D<const>=<value> Add preprocessor constant.\n"
 					"  -E                Preprocess only, do not compile.\n"
+					"  -S                Do not assemble.\n"
 					"  --format <fmt>    Switches between bytecode formats:\n"
 					"        hexen - \"ACS\\0\"\n"
 					"        zdoom - \"ACSe\"\n"
@@ -297,12 +302,13 @@ int main(int argc, char* argv[])
 		}
 	}
 
-	WriteFile(outFile, outBuffer.c_str());
+	if(assemble)
+	{
+		Assembler assembler;
+		outBuffer = assembler.Assemble(outBuffer);
+	}
 
-	Assembler assembler;
-	assembler.Assemble(outBuffer);
-
-//	WriteFile(outFile, outBuffer.c_str());
+	WriteFile(outFile, outBuffer.c_str(), outBuffer.length());
 
 	if(deleteFile != NULL)
 		delete[] deleteFile;

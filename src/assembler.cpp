@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <sstream>
 
 using namespace std;
 
@@ -77,7 +78,7 @@ const Assembler::Instruction Assembler::instructions[] =
 class Assembler::ByteCode
 {
 	public:
-		ByteCode() : opcode(NULL), offset(0), next(NULL)
+		ByteCode() : args(NULL), opcode(NULL), offset(0), next(NULL)
 		{
 		}
 		~ByteCode()
@@ -85,23 +86,48 @@ class Assembler::ByteCode
 			if(args != NULL)
 				delete[] args;
 
-			if(next != NULL)
+			if(HasNext())
 				delete next;
 		}
 
 		void			Allocate(Assembler::Instruction *opcode)
 		{
 			this->opcode = opcode;
+			if(args != NULL)
+				delete[] args;
 			args = new int[opcode->args];
 			numArgs = opcode->args;
 		}
 
 		void			AllocateArgumentSpace(unsigned int numIndex)
 		{
-			int* newArgs = new int[numArgs + args[numIndex]];
+			numArgs += args[numIndex];
+			int* newArgs = new int[numArgs];
 			memcpy(newArgs, args, opcode->args*sizeof(int));
 			delete[] args;
 			args = newArgs;
+		}
+
+		bool			IsNull() const
+		{
+			return opcode == NULL;
+		}
+
+		bool			HasNext() const
+		{
+			return next == NULL || next->IsNull();
+		}
+
+		int				GetArgument(unsigned int i) const
+		{
+			if(i >= numArgs)
+				return 0;
+			return args[i];
+		}
+
+		unsigned int	GetNumArguments() const
+		{
+			return numArgs;
 		}
 
 		unsigned int	GetOffset() const
@@ -123,9 +149,37 @@ class Assembler::ByteCode
 			return next;
 		}
 
+		const Assembler::Instruction	*OpCode() const
+		{
+			return opcode;
+		}
+
+		void			Relink(ByteCode *next)
+		{
+			this->next = next;
+		}
+
 		void			SetArgument(unsigned int index, int value)
 		{
+			if(index >= numArgs)
+				return;
 			args[index] = value;
+		}
+
+		unsigned int	SetToAlternate(ByteCode *orig)
+		{
+			unsigned int i;
+
+			Allocate(orig->OpCode()->alternate);
+			for(i = 0;i < orig->numArgs && i < numArgs;i++)
+				args[i] = orig->args[i];
+
+			return i;
+		}
+
+		void			Unlink()
+		{
+			next = NULL;
 		}
 
 	protected:
@@ -157,14 +211,15 @@ Assembler::~Assembler()
 	}
 }
 
-void Assembler::Assemble(const string &input)
+std::string Assembler::Assemble(const string &input)
 {
 	Scanner sc(input.c_str());
-	Assemble(sc);
+	return Assemble(sc);
 }
 
-void Assembler::Assemble(Scanner &sc)
+std::string Assembler::Assemble(Scanner &sc)
 {
+	stringstream out(ios_base::out|ios_base::binary);
 	while(sc.GetNextToken())
 	{
 		if(sc.token == TK_Identifier)
@@ -224,6 +279,23 @@ void Assembler::Assemble(Scanner &sc)
 		else
 			sc.ScriptMessage(Scanner::ERROR, "Expected assembler instruction.");
 	}
+	Optimize();
+
+	ByteCode *pCode = code[1];
+	while(pCode->OpCode() != NULL)
+	{
+		char data[4] = {WriteLittleLongDirect(pCode->OpCode()->opcode)};
+		out.write(data, 4);
+		for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
+		{
+			WriteLittleLong(data, pCode->GetArgument(i));
+			out.write(data, 4);
+		}
+
+		pCode = pCode->Next();
+	}
+
+	return out.str();
 }
 
 Assembler::Instruction *Assembler::InstructionByMnemonic(const string &name)
@@ -232,6 +304,58 @@ Assembler::Instruction *Assembler::InstructionByMnemonic(const string &name)
 	if(iter != instructionMap.end())
 		return iter->second;
 	return NULL; // Can't find instruction
+}
+
+void Assembler::Optimize()
+{
+	// This function handles switching constant pushes to direct mnemonics.
+
+	ByteCode *pCode = code[1];
+
+	ByteCode *firstConstPush = NULL;
+	ByteCode *lastConstPush = NULL;
+	unsigned short constPushes = 0;
+	while(pCode->OpCode() != NULL)
+	{
+		if(pCode->OpCode()->name.compare("PUSHNUMBER") == 0)
+		{
+			if(constPushes == 0)
+				firstConstPush = pCode;
+			lastConstPush = pCode;
+			constPushes++;
+		}
+		else
+		{
+			if(!pCode->OpCode()->direct && pCode->OpCode()->alternate != NULL &&
+				(pCode->OpCode()->alternate->args - pCode->OpCode()->args == constPushes))
+			{
+				int value = firstConstPush->GetArgument(0);
+				unsigned int nextArgIndex = firstConstPush->SetToAlternate(pCode);
+				firstConstPush->SetArgument(nextArgIndex++, value);
+
+				ByteCode *relinkPoint = pCode->Next();
+				// Copy and clean up if needed
+				if(firstConstPush != lastConstPush)
+				{
+					ByteCode *start = firstConstPush->Next();
+					do
+					{
+						firstConstPush->SetArgument(nextArgIndex++, start->GetArgument(0));
+						start = start->Next();
+					}
+					while(start != lastConstPush);
+
+					pCode->Unlink();
+					delete firstConstPush->Next();
+				}
+				firstConstPush->Relink(relinkPoint);
+				pCode = firstConstPush;
+			}
+
+			constPushes = 0;
+		}
+		pCode = pCode->Next();
+	}
 }
 
 void Assembler::ParseMnemonic(Scanner &sc, bool direct)

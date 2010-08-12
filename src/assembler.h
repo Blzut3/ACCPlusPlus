@@ -39,10 +39,11 @@ class Assembler
 		Assembler();
 		~Assembler();
 
-		void	Assemble(const std::string &in);
-		void	Assemble(Scanner &sc);
+		std::string	Assemble(const std::string &in);
+		std::string	Assemble(Scanner &sc);
 
 	protected:
+		void	Optimize();
 		void	ParseMnemonic(Scanner &sc, bool direct);
 
 		class ByteCode;

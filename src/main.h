@@ -55,4 +55,13 @@ extern ByteCodeFormat g_format;
 extern Language g_language;
 extern bool	g_verbose;
 
+#define WriteLittleLongDirect(integer) (char)(integer&0xFF),(char)((integer>>8)&0xFF),(char)((integer>>16)&0xFF),(char)((integer>>24)&0xFF)
+static inline void WriteLittleLong(char* buffer, unsigned int value)
+{
+	buffer[0] = (char)(value&0xFF);
+	buffer[1] = (char)((value>>8)&0xFF);
+	buffer[2] = (char)((value>>16)&0xFF);
+	buffer[3] = (char)((value>>24)&0xFF);
+}
+
 #endif /* __MAIN_H__ */
