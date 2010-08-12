@@ -102,6 +102,7 @@ class Assembler::ByteCode
 		void			AllocateArgumentSpace(unsigned int numIndex)
 		{
 			numArgs += args[numIndex];
+			Print(ML_NOTICE, "%d", numArgs);
 			int* newArgs = new int[numArgs];
 			memcpy(newArgs, args, opcode->args*sizeof(int));
 			delete[] args;
@@ -286,10 +287,44 @@ std::string Assembler::Assemble(Scanner &sc)
 	{
 		char data[4] = {WriteLittleLongDirect(pCode->OpCode()->opcode)};
 		out.write(data, 4);
+
+		// Write out the arguments.  We need to scan for the width of the
+		// argument as well.
+		string::const_iterator type = pCode->OpCode()->argFormat.begin();
+		int lastValue = 0;
+		char lastType = '\0';
 		for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
 		{
 			WriteLittleLong(data, pCode->GetArgument(i));
-			out.write(data, 4);
+			if(*type != '-')
+				lastValue = pCode->GetArgument(i);
+
+			if(*type == '-')
+			{
+				if(lastValue-- <= 0)
+				{
+					type++;
+					lastType = *type;
+				}
+			}
+			else
+			{
+				lastType = *type;
+				type++;
+			}
+
+			switch(lastType)
+			{
+				default:
+					out.write(data, 4);
+					break;
+				case 'S':
+					out.write(data, 2);
+					break;
+				case 'B':
+					out.write(data, 1);
+					break;
+			}
 		}
 
 		pCode = pCode->Next();

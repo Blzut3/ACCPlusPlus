@@ -1,4 +1,4 @@
-// ACS Function Mneumonics
+// ACS Function Mnemonics
 
 #ifndef LANG_ASM
 asm {
