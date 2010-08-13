@@ -78,7 +78,7 @@ const Assembler::Instruction Assembler::instructions[] =
 class Assembler::ByteCode
 {
 	public:
-		ByteCode() : args(NULL), opcode(NULL), offset(0), next(NULL)
+		ByteCode() : args(NULL), opcode(NULL), offset(0), labeled(false), next(NULL)
 		{
 		}
 		~ByteCode()
@@ -102,11 +102,15 @@ class Assembler::ByteCode
 		void			AllocateArgumentSpace(unsigned int numIndex)
 		{
 			numArgs += args[numIndex];
-			Print(ML_NOTICE, "%d", numArgs);
 			int* newArgs = new int[numArgs];
 			memcpy(newArgs, args, opcode->args*sizeof(int));
 			delete[] args;
 			args = newArgs;
+		}
+
+		bool			IsLabeled() const
+		{
+			return labeled;
 		}
 
 		bool			IsNull() const
@@ -167,6 +171,11 @@ class Assembler::ByteCode
 			args[index] = value;
 		}
 
+		void			SetLabeled(bool labeled)
+		{
+			this->labeled = labeled;
+		}
+
 		unsigned int	SetToAlternate(ByteCode *orig)
 		{
 			unsigned int i;
@@ -189,6 +198,7 @@ class Assembler::ByteCode
 		int*					args;
 		unsigned int			offset;
 
+		bool					labeled;
 		Assembler::ByteCode		*next;
 };
 
@@ -240,6 +250,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			if(sc.CheckToken(':'))
 			{
 				labelIndex[sc.str] = code[0]->Next();
+				code[0]->Next()->SetLabeled(true);
 				continue;
 			}
 
@@ -352,6 +363,9 @@ void Assembler::Optimize()
 	unsigned short constPushes = 0;
 	while(pCode->OpCode() != NULL)
 	{
+		if(pCode->IsLabeled()) // Only optimize past labels.
+			constPushes = 0;
+
 		if(pCode->OpCode()->name.compare("PUSHNUMBER") == 0)
 		{
 			if(constPushes == 0)
@@ -389,6 +403,7 @@ void Assembler::Optimize()
 
 			constPushes = 0;
 		}
+
 		pCode = pCode->Next();
 	}
 }
