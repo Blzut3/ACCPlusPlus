@@ -30,6 +30,7 @@
 
 #include <map>
 #include <string>
+#include <sstream>
 
 class Scanner;
 
@@ -43,10 +44,12 @@ class Assembler
 		std::string	Assemble(Scanner &sc);
 
 	protected:
-		void	Optimize();
-		void	ParseMnemonic(Scanner &sc, bool direct);
-
 		class ByteCode;
+
+		void		Optimize();
+		void		ParseMnemonic(Scanner &sc, bool direct);
+		ByteCode	*ResolveLabel(const std::string &label) const;
+
 		ByteCode	*code[2]; // 0 = end, 1 = start
 
 	private:

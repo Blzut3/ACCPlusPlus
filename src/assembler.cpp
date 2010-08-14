@@ -101,11 +101,14 @@ class Assembler::ByteCode
 
 		void			AllocateArgumentSpace(unsigned int numIndex)
 		{
+			unsigned int oldSize = GetSize();
 			numArgs += args[numIndex];
 			int* newArgs = new int[numArgs];
 			memcpy(newArgs, args, opcode->args*sizeof(int));
 			delete[] args;
 			args = newArgs;
+			if(next != NULL)
+				PushOffset(GetSize() - oldSize);
 		}
 
 		bool			IsLabeled() const
@@ -140,6 +143,40 @@ class Assembler::ByteCode
 			return offset;
 		}
 
+		unsigned int	GetSize() const
+		{
+			unsigned int i = 0;
+			unsigned int size = 4;
+			int lastValue = 0;
+			char lastType = '\0';
+			for(string::const_iterator iter = opcode->argFormat.begin();iter != opcode->argFormat.end();iter++)
+			{
+				switch(*iter)
+				{
+					default:
+						size += 4;
+						break;
+					case 'S':
+						size += 2;
+						break;
+					case 'B':
+						size += 1;
+						break;
+					case '-':
+						size += lastValue*(lastType == 'B' ? 1 : (lastType == 'S' ? 2 : 4));
+						break;
+				}
+				if(*iter != '-')
+				{
+					lastValue = GetArgument(i++);
+					lastType = *iter;
+				}
+				else
+					i += lastValue;
+			}
+			return size;
+		}
+
 		ByteCode		*Next()
 		{
 			// Nothing here, so don't waste space.
@@ -149,7 +186,7 @@ class Assembler::ByteCode
 			if(next == NULL)
 			{
 				next = new ByteCode();
-				next->offset = offset + 4*opcode->args;
+				next->offset = offset + GetSize();
 			}
 			return next;
 		}
@@ -159,9 +196,20 @@ class Assembler::ByteCode
 			return opcode;
 		}
 
+		void			PushOffset(int offset)
+		{
+			this->offset += offset;
+			if(next != NULL)
+				next->PushOffset(offset);
+		}
+
 		void			Relink(ByteCode *next)
 		{
 			this->next = next;
+			// Recalculate the offsets
+			next->offset = offset + GetSize();
+			if(next->next != NULL)
+				next->Relink(next->next);
 		}
 
 		void			SetArgument(unsigned int index, int value)
@@ -247,17 +295,18 @@ std::string Assembler::Assemble(Scanner &sc)
 			}
 
 			// If we get a colon we have a label
+			string identifier = sc.str;
 			if(sc.CheckToken(':'))
 			{
-				labelIndex[sc.str] = code[0]->Next();
+				labelIndex[identifier] = code[0]->Next();
 				code[0]->Next()->SetLabeled(true);
 				continue;
 			}
 
-			ToUpper(sc.str);
-			Instruction *instr = InstructionByMnemonic(sc.str);
+			ToUpper(identifier);
+			Instruction *instr = InstructionByMnemonic(identifier);
 			if(instr == NULL)
-				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", sc.str.c_str());
+				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", identifier.c_str());
 
 			// Create our code storage.
 			code[0] = code[0]->Next();
@@ -470,4 +519,12 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	}
 
 	instructionMap.insert(InstructionMap::value_type(instruction->name, instruction));
+}
+
+Assembler::ByteCode *Assembler::ResolveLabel(const string &label) const
+{
+	LabelIndex::const_iterator idx = labelIndex.find(label);
+	if(idx != labelIndex.end())
+		return idx->second;
+	return NULL;
 }
