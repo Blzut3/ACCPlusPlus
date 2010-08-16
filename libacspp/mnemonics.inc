@@ -1,7 +1,21 @@
 // ACS Function Mnemonics
 
+#define CLOSED		0
+#define OPEN		1
+#define RESPAWN		2
+#define DEATH		3
+#define ENTER		4
+#define PICKUP		5
+#define BLUERETURN	6
+#define REDRETURN	7
+#define WHITERETURN	8
+#define LIGHTNING	12
+#define UNLOADING	13
+#define DISCONNECT	14
+#define RETURN		15
+
 #ifndef LANG_ASM
-asm {
+asm { 
 #endif
 
 /* Mnemonic Parameter types:

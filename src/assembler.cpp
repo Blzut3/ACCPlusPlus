@@ -250,6 +250,16 @@ class Assembler::ByteCode
 		Assembler::ByteCode		*next;
 };
 
+struct Assembler::Script
+{
+	public:
+		int		number;
+		int		type;
+		int		flags;
+		short	args;
+		string	address;
+};
+
 // Data Types ------------------------------------------------------------------
 
 // Assembler -------------------------------------------------------------------
@@ -291,6 +301,22 @@ std::string Assembler::Assemble(Scanner &sc)
 			else if(sc.str.compare("constmnemonic") == 0)
 			{
 				ParseMnemonic(sc, true);
+				continue;
+			}
+			else if(sc.str.compare("section") == 0)
+			{
+				sc.MustGetToken(TK_Identifier);
+				if(sc.str.compare("strings") == 0)
+				{
+					ParseStringTable(sc);
+					continue;
+				}
+				else if(sc.str.compare("scripts") == 0)
+				{
+					ParseScriptsDirectory(sc);
+					continue;
+				}
+				sc.ScriptMessage(Scanner::ERROR, "Unknown section \"%s\".", sc.str.c_str());
 				continue;
 			}
 
@@ -342,6 +368,11 @@ std::string Assembler::Assemble(Scanner &sc)
 	}
 	Optimize();
 
+	// Write header.
+	unsigned int size = GetByteCodeSize()+8;
+	char header[8] = {'A','C','S',0, WriteLittleLongDirect(size) };
+	out.write(header, 8);
+
 	ByteCode *pCode = code[1];
 	while(pCode->OpCode() != NULL)
 	{
@@ -390,7 +421,50 @@ std::string Assembler::Assemble(Scanner &sc)
 		pCode = pCode->Next();
 	}
 
+	// Write directory.
+	char directoryHeader[4];
+	WriteLittleLong(directoryHeader, scripts.size());
+	out.write(directoryHeader, 4);
+	for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+	{
+		int number = iter->number + (iter->type*1000);
+		int args = iter->args;
+		ByteCode *address = ResolveLabel(iter->address);
+		if(address == NULL)
+			sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
+		char scriptPtr[12] = {WriteLittleLongDirect(number), 0,0,0,0, WriteLittleLongDirect(args)};
+		WriteLittleLong(scriptPtr+4, address->GetOffset()+4);
+		out.write(scriptPtr, 12);
+	}
+
+	// Write strings table.
+	unsigned int offset = size + scripts.size()*12 + 8 + stringsTable.size()*4;
+	WriteLittleLong(directoryHeader, stringsTable.size());
+	out.write(directoryHeader, 4);
+	for(list<string>::const_iterator iter = stringsTable.begin();iter != stringsTable.end();iter++)
+	{
+		WriteLittleLong(directoryHeader, offset);
+		out.write(directoryHeader, 4);
+		offset += iter->length()+1;
+	}
+	for(list<string>::const_iterator iter = stringsTable.begin();iter != stringsTable.end();iter++)
+	{
+		out.write(iter->c_str(), iter->length()+1);
+	}
+
 	return out.str();
+}
+
+unsigned int Assembler::GetByteCodeSize() const
+{
+	unsigned int size = 0;
+	ByteCode *pCode = code[1];
+	while(pCode->OpCode() != NULL)
+	{
+		size += pCode->GetSize();
+		pCode = pCode->Next();
+	}
+	return size;
 }
 
 Assembler::Instruction *Assembler::InstructionByMnemonic(const string &name)
@@ -519,6 +593,41 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	}
 
 	instructionMap.insert(InstructionMap::value_type(instruction->name, instruction));
+}
+
+void Assembler::ParseScriptsDirectory(Scanner &sc)
+{
+	do
+	{
+		Script script;
+		sc.MustGetToken(TK_IntConst);
+		script.number = sc.number;
+		if(script.number > 999)
+			sc.ScriptMessage(Scanner::ERROR, "Script %d out of range.", script.number);
+		sc.MustGetToken(TK_IntConst);
+		script.type = sc.number;
+		sc.MustGetToken(TK_IntConst);
+		script.args = sc.number;
+		sc.MustGetToken(TK_Identifier);
+		script.address = sc.str;
+		scripts.push_back(script);
+	}
+	while(sc.CheckToken(','));
+}
+
+void Assembler::ParseStringTable(Scanner &sc)
+{
+	do
+	{
+		if(sc.CheckToken(TK_Identifier))
+		{
+			// TODO: Allow named lookups.
+			sc.MustGetToken(':');
+		}
+		sc.MustGetToken(TK_StringConst);
+		stringsTable.push_back(sc.str);
+	}
+	while(sc.CheckToken(','));
 }
 
 Assembler::ByteCode *Assembler::ResolveLabel(const string &label) const

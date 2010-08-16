@@ -28,6 +28,7 @@
 #ifndef __ASSEMBLER_H__
 #define __ASSEMBLER_H__
 
+#include <list>
 #include <map>
 #include <string>
 #include <sstream>
@@ -45,12 +46,19 @@ class Assembler
 
 	protected:
 		class ByteCode;
+		struct Script;
 
-		void		Optimize();
-		void		ParseMnemonic(Scanner &sc, bool direct);
-		ByteCode	*ResolveLabel(const std::string &label) const;
+		unsigned int	GetByteCodeSize() const;
+		void			Optimize();
+		void			ParseMnemonic(Scanner &sc, bool direct);
+		void			ParseScriptsDirectory(Scanner &sc);
+		void			ParseStringTable(Scanner &sc);
+		ByteCode		*ResolveLabel(const std::string &label) const;
 
-		ByteCode	*code[2]; // 0 = end, 1 = start
+		ByteCode		*code[2]; // 0 = end, 1 = start
+
+		std::list<Script>		scripts;
+		std::list<std::string>	stringsTable;
 
 	private:
 		struct Instruction;
