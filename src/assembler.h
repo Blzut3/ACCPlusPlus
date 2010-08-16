@@ -46,6 +46,31 @@ class Assembler
 
 	protected:
 		class ByteCode;
+		class Constant
+		{
+			private:
+				enum Type
+				{
+					DYNAMIC,
+					STATIC,
+					CONSTANT
+				};
+
+				union
+				{
+					const ByteCode	*pCode;
+					int				integer;
+				} data;
+				std::string	label;
+				Type		type;
+			public:
+				Constant(const std::string &str);
+				Constant(const ByteCode *pCode);
+				Constant(int integer=0);
+
+				int	Resolve(const Assembler *assembler=NULL) const;
+		};
+		friend class Constant;
 		struct Script;
 
 		unsigned int	GetByteCodeSize() const;
@@ -53,7 +78,7 @@ class Assembler
 		void			ParseMnemonic(Scanner &sc, bool direct);
 		void			ParseScriptsDirectory(Scanner &sc);
 		void			ParseStringTable(Scanner &sc);
-		ByteCode		*ResolveLabel(const std::string &label) const;
+		const Constant	*ResolveLabel(const std::string &label) const;
 
 		ByteCode		*code[2]; // 0 = end, 1 = start
 
@@ -63,8 +88,7 @@ class Assembler
 	private:
 		struct Instruction;
 		typedef std::map<std::string, Instruction *> InstructionMap;
-		typedef std::map<std::string, ByteCode *> LabelIndex;
-		static const Instruction instructions[];
+		typedef std::map<std::string, Constant> LabelIndex;
 		InstructionMap	instructionMap;
 		LabelIndex		labelIndex;
 

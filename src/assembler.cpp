@@ -44,14 +44,6 @@ inline void ToUpper(string &str)
 
 // Instructions ----------------------------------------------------------------
 
-#define INSTR(instruction,args) PCD_##instruction,
-enum Instructions
-{
-	#include "instructions.def"
-	NUM_INSTRUCTIONS
-};
-#undef INSTR
-
 struct Assembler::Instruction
 {
 	public:
@@ -65,14 +57,7 @@ struct Assembler::Instruction
 		Instruction		*alternate;
 };
 
-#define INSTR(instruction,args) {PCD_##instruction,#instruction,args},
-const Assembler::Instruction Assembler::instructions[] =
-{
-	#include "instructions.def"
-};
-#undef INSTR
-
-//InstructionMap Assembler::instructionMap;
+// Byte Code -------------------------------------------------------------------
 
 // Linked List structure for assembled code.
 class Assembler::ByteCode
@@ -95,16 +80,16 @@ class Assembler::ByteCode
 			this->opcode = opcode;
 			if(args != NULL)
 				delete[] args;
-			args = new int[opcode->args];
+			args = new Assembler::Constant[opcode->args];
 			numArgs = opcode->args;
 		}
 
 		void			AllocateArgumentSpace(unsigned int numIndex)
 		{
 			unsigned int oldSize = GetSize();
-			numArgs += args[numIndex];
-			int* newArgs = new int[numArgs];
-			memcpy(newArgs, args, opcode->args*sizeof(int));
+			numArgs += args[numIndex].Resolve();
+			Assembler::Constant* newArgs = new Assembler::Constant[numArgs];
+			memcpy(newArgs, args, opcode->args*sizeof(Assembler::Constant));
 			delete[] args;
 			args = newArgs;
 			if(next != NULL)
@@ -126,10 +111,10 @@ class Assembler::ByteCode
 			return next == NULL || next->IsNull();
 		}
 
-		int				GetArgument(unsigned int i) const
+		const Assembler::Constant	&GetArgument(unsigned int i) const
 		{
 			if(i >= numArgs)
-				return 0;
+				return unresolved;
 			return args[i];
 		}
 
@@ -147,7 +132,7 @@ class Assembler::ByteCode
 		{
 			unsigned int i = 0;
 			unsigned int size = 4;
-			int lastValue = 0;
+			const Assembler::Constant *lastValue = &unresolved;
 			char lastType = '\0';
 			for(string::const_iterator iter = opcode->argFormat.begin();iter != opcode->argFormat.end();iter++)
 			{
@@ -163,16 +148,16 @@ class Assembler::ByteCode
 						size += 1;
 						break;
 					case '-':
-						size += lastValue*(lastType == 'B' ? 1 : (lastType == 'S' ? 2 : 4));
+						size += lastValue->Resolve()*(lastType == 'B' ? 1 : (lastType == 'S' ? 2 : 4));
 						break;
 				}
 				if(*iter != '-')
 				{
-					lastValue = GetArgument(i++);
+					lastValue = &GetArgument(i++);
 					lastType = *iter;
 				}
 				else
-					i += lastValue;
+					i += lastValue->Resolve();
 			}
 			return size;
 		}
@@ -212,7 +197,7 @@ class Assembler::ByteCode
 				next->Relink(next->next);
 		}
 
-		void			SetArgument(unsigned int index, int value)
+		void			SetArgument(unsigned int index, const Assembler::Constant &value)
 		{
 			if(index >= numArgs)
 				return;
@@ -243,12 +228,18 @@ class Assembler::ByteCode
 	protected:
 		const Assembler::Instruction *opcode;
 		unsigned int			numArgs;
-		int*					args;
+		Assembler::Constant*	args;
 		unsigned int			offset;
 
 		bool					labeled;
 		Assembler::ByteCode		*next;
+
+	private:
+		static const Assembler::Constant	unresolved;
 };
+const Assembler::Constant Assembler::ByteCode::unresolved;
+
+// Data Types ------------------------------------------------------------------
 
 struct Assembler::Script
 {
@@ -260,7 +251,43 @@ struct Assembler::Script
 		string	address;
 };
 
-// Data Types ------------------------------------------------------------------
+Assembler::Constant::Constant(const string &str) : type(DYNAMIC)
+{
+	label = str;
+}
+Assembler::Constant::Constant(const ByteCode *pCode) : type(STATIC)
+{
+	data.pCode = pCode;
+}
+Assembler::Constant::Constant(int integer) : type(CONSTANT)
+{
+	data.integer = integer;
+}
+
+int Assembler::Constant::Resolve(const Assembler *assembler) const
+{
+	switch(type)
+	{
+		case DYNAMIC:
+		{
+			if(assembler == NULL)
+				return 0;
+			const Constant *constant = assembler->ResolveLabel(label);
+			if(constant == NULL)
+				return 0;
+			// Should we pass the aseembler pointer into here?
+			// I'm guessing no as an easy way to prevent infinite loops.
+			return constant->Resolve();
+		}
+		case STATIC:
+			if(data.pCode == NULL)
+				return 0;
+			return data.pCode->GetOffset();
+		default:
+			break;
+	}
+	return data.integer;
+}
 
 // Assembler -------------------------------------------------------------------
 
@@ -324,7 +351,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			string identifier = sc.str;
 			if(sc.CheckToken(':'))
 			{
-				labelIndex[identifier] = code[0]->Next();
+				labelIndex.insert(pair<string, Constant>(identifier, Constant(code[0]->Next())));
 				code[0]->Next()->SetLabeled(true);
 				continue;
 			}
@@ -356,9 +383,17 @@ std::string Assembler::Assemble(Scanner &sc)
 				if(i != 0)
 					sc.MustGetToken(',');
 
-				sc.MustGetToken(TK_IntConst);
-				lastValue = sc.number;
-				code[0]->SetArgument(i++, lastValue);
+				if(sc.CheckToken(TK_Identifier))
+				{
+					code[0]->SetArgument(i++, sc.str);
+					lastValue = 0;
+				}
+				else
+				{
+					sc.MustGetToken(TK_IntConst);
+					lastValue = sc.number;
+					code[0]->SetArgument(i++, lastValue);
+				}
 			}
 		}
 		else if(sc.token == '}')
@@ -373,6 +408,7 @@ std::string Assembler::Assemble(Scanner &sc)
 	char header[8] = {'A','C','S',0, WriteLittleLongDirect(size) };
 	out.write(header, 8);
 
+	code[1]->PushOffset(8);
 	ByteCode *pCode = code[1];
 	while(pCode->OpCode() != NULL)
 	{
@@ -386,9 +422,9 @@ std::string Assembler::Assemble(Scanner &sc)
 		char lastType = '\0';
 		for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
 		{
-			WriteLittleLong(data, pCode->GetArgument(i));
+			WriteLittleLong(data, pCode->GetArgument(i).Resolve(this));
 			if(*type != '-')
-				lastValue = pCode->GetArgument(i);
+				lastValue = pCode->GetArgument(i).Resolve(this);
 
 			if(*type == '-')
 			{
@@ -429,11 +465,11 @@ std::string Assembler::Assemble(Scanner &sc)
 	{
 		int number = iter->number + (iter->type*1000);
 		int args = iter->args;
-		ByteCode *address = ResolveLabel(iter->address);
+		const Constant *address = ResolveLabel(iter->address);
 		if(address == NULL)
 			sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
 		char scriptPtr[12] = {WriteLittleLongDirect(number), 0,0,0,0, WriteLittleLongDirect(args)};
-		WriteLittleLong(scriptPtr+4, address->GetOffset()+4);
+		WriteLittleLong(scriptPtr+4, address->Resolve(this));
 		out.write(scriptPtr, 12);
 	}
 
@@ -501,7 +537,7 @@ void Assembler::Optimize()
 			if(!pCode->OpCode()->direct && pCode->OpCode()->alternate != NULL &&
 				(pCode->OpCode()->alternate->args - pCode->OpCode()->args == constPushes))
 			{
-				int value = firstConstPush->GetArgument(0);
+				int value = firstConstPush->GetArgument(0).Resolve();
 				unsigned int nextArgIndex = firstConstPush->SetToAlternate(pCode);
 				firstConstPush->SetArgument(nextArgIndex++, value);
 
@@ -621,6 +657,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 	{
 		if(sc.CheckToken(TK_Identifier))
 		{
+			labelIndex.insert(pair<string, Constant>(sc.str, stringsTable.size()));
 			// TODO: Allow named lookups.
 			sc.MustGetToken(':');
 		}
@@ -630,10 +667,10 @@ void Assembler::ParseStringTable(Scanner &sc)
 	while(sc.CheckToken(','));
 }
 
-Assembler::ByteCode *Assembler::ResolveLabel(const string &label) const
+const Assembler::Constant *Assembler::ResolveLabel(const string &label) const
 {
 	LabelIndex::const_iterator idx = labelIndex.find(label);
 	if(idx != labelIndex.end())
-		return idx->second;
+		return &idx->second;
 	return NULL;
 }
