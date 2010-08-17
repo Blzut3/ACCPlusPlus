@@ -132,6 +132,8 @@ class Assembler::ByteCode
 		{
 			unsigned int i = 0;
 			unsigned int size = 4;
+			if(opcode == NULL)
+				return size;
 			const Assembler::Constant *lastValue = &unresolved;
 			char lastType = '\0';
 			for(string::const_iterator iter = opcode->argFormat.begin();iter != opcode->argFormat.end();iter++)
@@ -149,6 +151,9 @@ class Assembler::ByteCode
 						break;
 					case '-':
 						size += lastValue->Resolve()*(lastType == 'B' ? 1 : (lastType == 'S' ? 2 : 4));
+						break;
+					case '+':
+						size += (offset%4 != 0 ? 4 - (offset%4) : 0);
 						break;
 				}
 				if(*iter != '-')
@@ -183,9 +188,16 @@ class Assembler::ByteCode
 
 		void			PushOffset(int offset)
 		{
+			unsigned int size = GetSize();
 			this->offset += offset;
 			if(next != NULL)
-				next->PushOffset(offset);
+			{
+				// Check to make sure alignment is correct.
+				if(opcode->argFormat[0] == '+')
+					next->PushOffset(offset + (GetSize() - size));
+				else
+					next->PushOffset(offset);
+			}
 		}
 
 		void			Relink(ByteCode *next)
@@ -374,11 +386,18 @@ std::string Assembler::Assemble(Scanner &sc)
 					while(lastValue-- > 0)
 					{
 						sc.MustGetToken(',');
-						sc.MustGetToken(TK_IntConst);
-						code[0]->SetArgument(i++, sc.number);
+						if(sc.CheckToken(TK_Identifier))
+							code[0]->SetArgument(i++, sc.str);
+						else
+						{
+							sc.MustGetToken(TK_IntConst);
+							code[0]->SetArgument(i++, sc.number);
+						}
 					}
 					continue;
 				}
+				else if(*iter == '+')
+					continue;
 
 				if(i != 0)
 					sc.MustGetToken(',');
@@ -420,6 +439,15 @@ std::string Assembler::Assemble(Scanner &sc)
 		string::const_iterator type = pCode->OpCode()->argFormat.begin();
 		int lastValue = 0;
 		char lastType = '\0';
+		if(*type == '+')
+		{
+			type++;
+			if(out.tellp()%4 != 0)
+			{
+				WriteLittleLong(data, 0);
+				out.write(data, 4 - (out.tellp()%4));
+			}
+		}
 		for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
 		{
 			WriteLittleLong(data, pCode->GetArgument(i).Resolve(this));
@@ -615,6 +643,7 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 				else if(instruction->argsVariable)
 					sc.ScriptMessage(Scanner::ERROR, "Only one variable parameter is supported.");
 				instruction->argsVariable = true;
+			case '+':
 				break;
 			case 'I':
 			case 'S':
