@@ -72,6 +72,8 @@ class Assembler
 		};
 		friend class Constant;
 		struct Script;
+		struct StringTableObject;
+		typedef std::list<StringTableObject> StringTable;
 
 		unsigned int	GetByteCodeSize() const;
 		void			Optimize();
@@ -82,8 +84,8 @@ class Assembler
 
 		ByteCode		*code[2]; // 0 = end, 1 = start
 
-		std::list<Script>		scripts;
-		std::list<std::string>	stringsTable;
+		std::list<Script>	scripts;
+		StringTable			stringTable;
 
 	private:
 		struct Instruction;

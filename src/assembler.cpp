@@ -156,7 +156,9 @@ class Assembler::ByteCode
 						size += (offset%4 != 0 ? 4 - (offset%4) : 0);
 						break;
 				}
-				if(*iter != '-')
+				if(*iter == '+')
+					continue;
+				else if(*iter != '-')
 				{
 					lastValue = &GetArgument(i++);
 					lastType = *iter;
@@ -261,6 +263,13 @@ struct Assembler::Script
 		int		flags;
 		short	args;
 		string	address;
+};
+
+struct Assembler::StringTableObject
+{
+	public:
+		string			str;
+		unsigned int	offset;
 };
 
 Assembler::Constant::Constant(const string &str) : type(DYNAMIC)
@@ -439,6 +448,8 @@ std::string Assembler::Assemble(Scanner &sc)
 
 	// Write header.
 	unsigned int size = GetByteCodeSize()+8;
+	for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
+		size += iter->str.length()+1;
 	char header[8] = {'A','C','S',0, WriteLittleLongDirect(size) };
 	out.write(header, 8);
 
@@ -500,6 +511,13 @@ std::string Assembler::Assemble(Scanner &sc)
 		pCode = pCode->Next();
 	}
 
+	// Write the strings
+	for(StringTable::iterator iter = stringTable.begin();iter != stringTable.end();iter++)
+	{
+		iter->offset = out.tellp();
+		out.write(iter->str.c_str(), iter->str.length()+1);
+	}
+
 	// Write directory.
 	char directoryHeader[4];
 	WriteLittleLong(directoryHeader, scripts.size());
@@ -517,18 +535,12 @@ std::string Assembler::Assemble(Scanner &sc)
 	}
 
 	// Write strings table.
-	unsigned int offset = size + scripts.size()*12 + 8 + stringsTable.size()*4;
-	WriteLittleLong(directoryHeader, stringsTable.size());
+	WriteLittleLong(directoryHeader, stringTable.size());
 	out.write(directoryHeader, 4);
-	for(list<string>::const_iterator iter = stringsTable.begin();iter != stringsTable.end();iter++)
+	for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
 	{
-		WriteLittleLong(directoryHeader, offset);
+		WriteLittleLong(directoryHeader, iter->offset);
 		out.write(directoryHeader, 4);
-		offset += iter->length()+1;
-	}
-	for(list<string>::const_iterator iter = stringsTable.begin();iter != stringsTable.end();iter++)
-	{
-		out.write(iter->c_str(), iter->length()+1);
 	}
 
 	return out.str();
@@ -702,14 +714,39 @@ void Assembler::ParseStringTable(Scanner &sc)
 {
 	do
 	{
+		string label;
+		unsigned int expectedPosition = stringTable.size();
 		if(sc.CheckToken(TK_Identifier))
 		{
-			labelIndex.insert(pair<string, Constant>(sc.str, stringsTable.size()));
-			// TODO: Allow named lookups.
+			label = sc.str;
 			sc.MustGetToken(':');
 		}
+
+		// In order to produce an optimal string table we need to check if the
+		// string as already existed.  Unfortunately I can't think of a better
+		// way than iterating through all the strings.
 		sc.MustGetToken(TK_StringConst);
-		stringsTable.push_back(sc.str);
+		unsigned int position = 0;
+		for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
+		{
+			if(iter->str.compare(sc.str) == 0)
+			{
+				if(!label.empty())
+				{
+					labelIndex.insert(pair<string, Constant>(label, position));
+					position = -1;
+				}
+				break;
+			}
+			position++;
+		}
+		if(position != -1)
+		{
+			StringTableObject obj;
+			obj.str = sc.str;
+			stringTable.push_back(obj);
+			labelIndex.insert(pair<string, Constant>(label, expectedPosition));
+		}
 	}
 	while(sc.CheckToken(','));
 }
