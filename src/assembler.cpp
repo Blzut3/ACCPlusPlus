@@ -327,6 +327,8 @@ std::string Assembler::Assemble(const string &input)
 
 std::string Assembler::Assemble(Scanner &sc)
 {
+	list<string> loadImports;
+
 	stringstream out(ios_base::out|ios_base::binary);
 	while(sc.GetNextToken())
 	{
@@ -345,6 +347,19 @@ std::string Assembler::Assemble(Scanner &sc)
 			else if(sc.str.compare("section") == 0)
 			{
 				sc.MustGetToken(TK_Identifier);
+				if(sc.str.compare("load") == 0)
+				{
+					// Not supported by Hexen compatible scripts.
+					if(g_format == FORMAT_HEXEN)
+						Print(ML_WARNING, "Library imports not supported by Hexen compatible scripts.");
+					do
+					{
+						sc.MustGetToken(TK_StringConst);
+						loadImports.push_back(sc.str);
+					}
+					while(sc.CheckToken(','));
+					continue;
+				}
 				if(sc.str.compare("strings") == 0)
 				{
 					ParseStringTable(sc);
@@ -676,6 +691,9 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 		sc.MustGetToken(TK_Identifier);
 		script.address = sc.str;
 		scripts.push_back(script);
+
+		while(sc.CheckToken(TK_IntConst))
+			script.flags |= 1<<(sc.number-1);
 	}
 	while(sc.CheckToken(','));
 }

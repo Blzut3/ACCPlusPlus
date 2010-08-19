@@ -31,6 +31,7 @@
 enum ByteCodeFormat
 {
 	FORMAT_ZDOOM,
+	FORMAT_ZDOOMOLD,
 	FORMAT_HEXEN
 };
 

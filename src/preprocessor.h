@@ -59,7 +59,7 @@ class Preprocessor
 {
 	public:
 		void		AddDefine(const DefineConstant &constant);
-		std::string	ProcessCode(const char* filename, bool importing=false);
+		std::string	ProcessCode(const char* filename, bool importing=false, bool dumpImports=true);
 
 		const std::string	GetLibraryName() const { return libName; }
 		unsigned int		GetNumImports() const { return importList.size(); }

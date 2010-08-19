@@ -1,5 +1,6 @@
 // ACS Function Mnemonics
 
+// Script Type
 #define CLOSED		0
 #define OPEN		1
 #define RESPAWN		2
@@ -13,6 +14,10 @@
 #define UNLOADING	13
 #define DISCONNECT	14
 #define RETURN		15
+
+// Script Flags
+#define NET			1
+#define CLIENTSIDE	2
 
 #ifndef LANG_ASM
 asm { 

@@ -122,8 +122,11 @@ void Preprocessor::GetImports(string* buffer) const
 	}
 }
 
-string Preprocessor::ProcessCode(const char* filename, bool importing)
+string Preprocessor::ProcessCode(const char* filename, bool importing, bool dumpImports)
 {
+	DefineIterator item = constantMap.find("LANG_ASM");
+	bool isASM = (item != constantMap.end());
+
 	const char* inBuffer = ReadFile(filename);
 	string in = inBuffer;
 	delete[] inBuffer;
@@ -202,11 +205,16 @@ string Preprocessor::ProcessCode(const char* filename, bool importing)
 				sc.MustGetToken(TK_StringConst);
 				// We will use import blocks to simply preprocessing work.
 				// Note that we don't need to enter an import block if we're already in one.
-				if(import && !importing)
-					out << "import{";
-				out << "/*meta:" << sc.str.c_str() << ":1*/" << ProcessCode(sc.str.c_str(), import);
-				if(import && !importing)
-					out << "}";
+				if(!isASM || !import)
+				{
+					if(import && !importing)
+						out << "import{";
+					out << "/*meta:" << sc.str.c_str() << ":1*/" << ProcessCode(sc.str.c_str(), import, false);
+					if(import && !importing)
+						out << "}";
+				}
+				else
+					ProcessCode(sc.str.c_str(), import, false);
 				sc.SkipLine();
 			}
 			else if(sc.str.compare("ifdef") == 0 || sc.str.compare("ifndef") == 0)
@@ -330,6 +338,29 @@ string Preprocessor::ProcessCode(const char* filename, bool importing)
 
 	if(pos != sc.GetPos())
 		out << in.substr(pos);
+
+	// Dump some ASM for libraries
+	if(dumpImports && importList.size() > 0)
+	{
+		if(!isASM)
+			out << "asm {\n";
+
+		if(importList.size() > 0)
+		{
+			out << "section load\n";
+			for(list<string>::const_iterator iter = importList.begin();iter != importList.end();iter++)
+			{
+				if(iter != importList.begin())
+					out << ",\n";
+				out << "\t\"" << *iter << "\"";
+			}
+		}
+
+		if(!isASM)
+			out << "\n}";
+		else
+			out << "\n";
+	}
 
 	return out.str();
 }

@@ -221,6 +221,8 @@ int main(int argc, char* argv[])
 				CHECKNEXTARG;
 				if(strcmp(argv[i], "hexen") == 0)
 					g_format = FORMAT_HEXEN;
+				else if(strcmp(argv[i], "zdoomold") == 0)
+					g_format = FORMAT_ZDOOMOLD;
 				else if(strcmp(argv[i], "zdoom") == 0)
 					g_format = FORMAT_ZDOOM;
 				else
@@ -235,8 +237,9 @@ int main(int argc, char* argv[])
 					"  -E                Preprocess only, do not compile.\n"
 					"  -S                Do not assemble.\n"
 					"  --format <fmt>    Switches between bytecode formats:\n"
-					"        hexen - \"ACS\\0\"\n"
-					"        zdoom - \"ACSe\"\n"
+					"        hexen    - \"ACS\\0\"\n"
+					"        zdoomold - \"ACSE\"\n"
+					"        zdoom    - \"ACSe\"\n"
 					"  -h                Enable hexen compatibility.\n"
 					"  -I<dir>           Add include path.\n"
 					"  -i <file>         Use the specified file for input (- for stdin)\n"
@@ -248,6 +251,7 @@ int main(int argc, char* argv[])
 					"\n"
 					"Writen by Braden \"Blzut3\" Obrzut\n"
 					"http://bitowl.com\n";
+				return 0;
 			}
 		}
 		else
