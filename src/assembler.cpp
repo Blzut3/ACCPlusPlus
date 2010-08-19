@@ -132,6 +132,13 @@ class Assembler::ByteCode
 		{
 			unsigned int i = 0;
 			unsigned int size = 4;
+			if(g_format == FORMAT_ZDOOM)
+			{
+				if(opcode == NULL)
+					return 1;
+				else
+					size = (opcode->opcode >= 240 ? 2 : 1);
+			}
 			if(opcode == NULL)
 				return size;
 			const Assembler::Constant *lastValue = &unresolved;
@@ -153,7 +160,7 @@ class Assembler::ByteCode
 						size += lastValue->Resolve()*(lastType == 'B' ? 1 : (lastType == 'S' ? 2 : 4));
 						break;
 					case '+':
-						size += (offset%4 != 0 ? 4 - (offset%4) : 0);
+						size += ((offset+size)%4 != 0 ? 4 - ((offset+size)%4) : 0);
 						break;
 				}
 				if(*iter == '+')
@@ -447,18 +454,41 @@ std::string Assembler::Assemble(Scanner &sc)
 	Optimize();
 
 	// Write header.
+	code[1]->PushOffset(8);
 	unsigned int size = GetByteCodeSize()+8;
-	for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
-		size += iter->str.length()+1;
-	char header[8] = {'A','C','S',0, WriteLittleLongDirect(size) };
+
+	char header[8] = {'A','C','S','e', WriteLittleLongDirect(size) };
+	switch(g_format)
+	{
+		default:
+			break;
+		case FORMAT_HEXEN:
+			header[3] = '\0';
+			break;
+		case FORMAT_ZDOOMOLD:
+			header[3] = 'E';
+			break;
+	}
 	out.write(header, 8);
 
-	code[1]->PushOffset(8);
 	ByteCode *pCode = code[1];
 	while(pCode->OpCode() != NULL)
 	{
 		char data[4] = {WriteLittleLongDirect(pCode->OpCode()->opcode)};
-		out.write(data, 4);
+		if(g_format == FORMAT_ZDOOM)
+		{
+			if(pCode->OpCode()->opcode < 240)
+				out.write(data, 1);
+			else
+			{
+				unsigned int opcode = pCode->OpCode()->opcode;
+				opcode = 240 + ((opcode - 240)<<8) + ((opcode&0xFF00)>>8);
+				WriteLittleShort(data, opcode);
+				out.write(data, 2);
+			}
+		}
+		else
+			out.write(data, 4);
 
 		// Write out the arguments.  We need to scan for the width of the
 		// argument as well.
@@ -511,36 +541,69 @@ std::string Assembler::Assemble(Scanner &sc)
 		pCode = pCode->Next();
 	}
 
-	// Write the strings
-	for(StringTable::iterator iter = stringTable.begin();iter != stringTable.end();iter++)
+	if(g_format == FORMAT_HEXEN)
 	{
-		iter->offset = out.tellp();
-		out.write(iter->str.c_str(), iter->str.length()+1);
-	}
-
-	// Write directory.
-	char directoryHeader[4];
-	WriteLittleLong(directoryHeader, scripts.size());
-	out.write(directoryHeader, 4);
-	for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
-	{
-		int number = iter->number + (iter->type*1000);
-		int args = iter->args;
-		const Constant *address = ResolveLabel(iter->address);
-		if(address == NULL)
-			sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
-		char scriptPtr[12] = {WriteLittleLongDirect(number), 0,0,0,0, WriteLittleLongDirect(args)};
-		WriteLittleLong(scriptPtr+4, address->Resolve(this));
-		out.write(scriptPtr, 12);
-	}
-
-	// Write strings table.
-	WriteLittleLong(directoryHeader, stringTable.size());
-	out.write(directoryHeader, 4);
-	for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
-	{
-		WriteLittleLong(directoryHeader, iter->offset);
+		// Write directory.
+		char directoryHeader[4];
+		WriteLittleLong(directoryHeader, scripts.size());
 		out.write(directoryHeader, 4);
+		for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+		{
+			int number = iter->number + (iter->type*1000);
+			int args = iter->args;
+			const Constant *address = ResolveLabel(iter->address);
+			if(address == NULL)
+				sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
+			char scriptPtr[12] = {WriteLittleLongDirect(number), 0,0,0,0, WriteLittleLongDirect(args)};
+			WriteLittleLong(scriptPtr+4, address->Resolve(this));
+			out.write(scriptPtr, 12);
+		}
+
+		// Write strings table.
+		GetStringTableSize(stringTable, static_cast<unsigned int> (out.tellp()) + 4*(stringTable.size()+1));
+		WriteStringTable(out, stringTable);
+	}
+	else
+	{
+		// Write the Scripts Directory
+		char chunkHeader[8] = {'S','P','T','R',0,0,0,0};
+		switch(g_format)
+		{
+			default:
+			{
+				WriteLittleLong(chunkHeader+4, scripts.size()*8);
+				out.write(chunkHeader, 8);
+				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+				{
+					char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
+					WriteLittleShort(sptr, iter->number);
+					WriteLittleLong(sptr+4, ResolveLabel(iter->address)->Resolve(this));
+					out.write(sptr, 8);
+				}
+				break;
+			}
+			case FORMAT_ZDOOMOLD:
+			{
+				WriteLittleLong(chunkHeader+4, scripts.size()*12);
+				out.write(chunkHeader, 8);
+				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+				{
+					char sptr[12];
+					WriteLittleShort(sptr, iter->number);
+					WriteLittleShort(sptr+2, iter->type);
+					WriteLittleLong(sptr+4, ResolveLabel(iter->address)->Resolve(this));
+					WriteLittleLong(sptr+8, iter->args);
+					out.write(sptr, 12);
+				}
+				break;
+			}
+		}
+
+		// String table directory
+		memcpy(chunkHeader, "STRL", 4);
+		WriteLittleLong(chunkHeader+4, 12+GetStringTableSize(stringTable, 12+(4*stringTable.size())));
+		out.write(chunkHeader, 8);
+		WriteStringTable(out, stringTable, true);
 	}
 
 	return out.str();
@@ -554,6 +617,17 @@ unsigned int Assembler::GetByteCodeSize() const
 	{
 		size += pCode->GetSize();
 		pCode = pCode->Next();
+	}
+	return size;
+}
+
+unsigned int Assembler::GetStringTableSize(StringTable &table, unsigned int offset)
+{
+	unsigned int size = 0;
+	for(StringTable::iterator iter = table.begin();iter != table.end();iter++)
+	{
+		iter->offset = offset + size;
+		size += iter->str.length()+1;
 	}
 	return size;
 }
@@ -757,4 +831,25 @@ const Assembler::Constant *Assembler::ResolveLabel(const string &label) const
 	if(idx != labelIndex.end())
 		return &idx->second;
 	return NULL;
+}
+
+void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful)
+{
+	char header[12] = {0,0,0,0, WriteLittleLongDirect(table.size()), 0,0,0,0};
+	if(wasteful)
+		out.write(header, 12);
+	else
+		out.write(header+4, 4);
+
+	char* data = new char[table.size()*4];
+	unsigned int pos = 0;
+	for(StringTable::const_iterator iter = table.begin();iter != table.end();iter++)
+	{
+		WriteLittleLong(data+pos, iter->offset);
+		pos += 4;
+	}
+	out.write(data, table.size()*4);
+	delete[] data;
+	for(StringTable::const_iterator iter = table.begin();iter != table.end();iter++)
+		out.write(iter->str.c_str(), iter->str.length()+1);
 }

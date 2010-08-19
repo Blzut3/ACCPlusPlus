@@ -82,6 +82,10 @@ class Assembler
 		void			ParseStringTable(Scanner &sc);
 		const Constant	*ResolveLabel(const std::string &label) const;
 
+		// Use GetStringTableSize to assign offsets to the string table.
+		static unsigned int	GetStringTableSize(StringTable &table, unsigned int offset);
+		static void			WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful=false);
+
 		ByteCode		*code[2]; // 0 = end, 1 = start
 
 		std::list<Script>	scripts;

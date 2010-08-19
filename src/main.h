@@ -64,5 +64,10 @@ static inline void WriteLittleLong(char* buffer, unsigned int value)
 	buffer[2] = (char)((value>>16)&0xFF);
 	buffer[3] = (char)((value>>24)&0xFF);
 }
+static inline void WriteLittleShort(char* buffer, unsigned short value)
+{
+	buffer[0] = (char)(value&0xFF);
+	buffer[1] = (char)((value>>8)&0xFF);
+}
 
 #endif /* __MAIN_H__ */
