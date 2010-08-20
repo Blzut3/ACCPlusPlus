@@ -482,7 +482,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			else
 			{
 				unsigned int opcode = pCode->OpCode()->opcode;
-				opcode = 240 + ((opcode - 240)<<8) + ((opcode&0xFF00)>>8);
+				opcode = (((opcode - 240)>>8) + 240) + (((opcode - 240)&0xFF)<<8);
 				WriteLittleShort(data, opcode);
 				out.write(data, 2);
 			}
