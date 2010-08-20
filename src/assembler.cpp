@@ -279,6 +279,16 @@ struct Assembler::StringTableObject
 		unsigned int	offset;
 };
 
+struct Function
+{
+	public:
+		short	numArgs;
+		short	numVars;
+		bool	hasReturn;
+		string	address;
+		string	label;
+};
+
 Assembler::Constant::Constant(const string &str) : type(DYNAMIC)
 {
 	label = str;
@@ -344,6 +354,7 @@ std::string Assembler::Assemble(const string &input)
 std::string Assembler::Assemble(Scanner &sc)
 {
 	list<string> loadImports;
+	list<Function> functions;
 
 	stringstream out(ios_base::out|ios_base::binary);
 	while(sc.GetNextToken())
@@ -363,6 +374,34 @@ std::string Assembler::Assemble(Scanner &sc)
 			else if(sc.str.compare("section") == 0)
 			{
 				sc.MustGetToken(TK_Identifier);
+				if(sc.str.compare("functions") == 0)
+				{
+					// Not supported by Hexen compatible scripts.
+					if(g_format == FORMAT_HEXEN)
+						Print(ML_WARNING, "Functions are not supported by Hexen compatible scripts.");
+					do
+					{
+						Function func;
+						if(sc.CheckToken(TK_Identifier))
+						{
+							func.label = sc.str;
+							labelIndex.insert(pair<string, Constant>(sc.str, functions.size()));
+							sc.MustGetToken(':');
+						}
+
+						sc.MustGetToken(TK_IntConst);
+						func.numArgs = sc.number;
+						sc.MustGetToken(TK_IntConst);
+						func.numVars = sc.number;
+						sc.MustGetToken(TK_IntConst);
+						func.hasReturn = sc.number != 0;
+						sc.MustGetToken(TK_Identifier);
+						func.address = sc.str;
+						functions.push_back(func);
+					}
+					while(sc.CheckToken(','));
+					continue;
+				}
 				if(sc.str.compare("load") == 0)
 				{
 					// Not supported by Hexen compatible scripts.
@@ -575,9 +614,12 @@ std::string Assembler::Assemble(Scanner &sc)
 				out.write(chunkHeader, 8);
 				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
 				{
+					const Constant *address = ResolveLabel(iter->address);
+					if(address == NULL)
+						sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
 					char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
 					WriteLittleShort(sptr, iter->number);
-					WriteLittleLong(sptr+4, ResolveLabel(iter->address)->Resolve(this));
+					WriteLittleLong(sptr+4, address->Resolve(this));
 					out.write(sptr, 8);
 				}
 				break;
@@ -588,10 +630,13 @@ std::string Assembler::Assemble(Scanner &sc)
 				out.write(chunkHeader, 8);
 				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
 				{
+					const Constant *address = ResolveLabel(iter->address);
+					if(address == NULL)
+						sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
 					char sptr[12];
 					WriteLittleShort(sptr, iter->number);
 					WriteLittleShort(sptr+2, iter->type);
-					WriteLittleLong(sptr+4, ResolveLabel(iter->address)->Resolve(this));
+					WriteLittleLong(sptr+4, address->Resolve(this));
 					WriteLittleLong(sptr+8, iter->args);
 					out.write(sptr, 12);
 				}
@@ -600,10 +645,51 @@ std::string Assembler::Assemble(Scanner &sc)
 		}
 
 		// String table directory
+		unsigned int strPointersSize = 4*stringTable.size();
 		memcpy(chunkHeader, "STRL", 4);
-		WriteLittleLong(chunkHeader+4, 12+GetStringTableSize(stringTable, 12+(4*stringTable.size())));
+		WriteLittleLong(chunkHeader+4, 12+strPointersSize+GetStringTableSize(stringTable, 12+strPointersSize));
 		out.write(chunkHeader, 8);
 		WriteStringTable(out, stringTable, true);
+
+		// Library Imports
+		if(loadImports.size() > 0)
+		{
+			unsigned int size = 0;
+			memcpy(chunkHeader, "LOAD", 4);
+			for(list<string>::const_iterator iter = loadImports.begin();iter != loadImports.end();iter++)
+				size += iter->length()+1;
+			WriteLittleLong(chunkHeader+4, size);
+			out.write(chunkHeader, 8);
+			for(list<string>::const_iterator iter = loadImports.begin();iter != loadImports.end();iter++)
+				out.write(iter->c_str(), iter->length()+1);
+		}
+
+		// Functions
+		if(functions.size() > 0)
+		{
+			StringTable functionNames;
+			memcpy(chunkHeader, "FUNC", 4);
+			WriteLittleLong(chunkHeader+4, functions.size()*8);
+			out.write(chunkHeader, 8);
+			for(list<Function>::const_iterator iter = functions.begin();iter != functions.end();iter++)
+			{
+				const Constant *address = ResolveLabel(iter->address);
+					if(address == NULL)
+						sc.ScriptMessage(Scanner::ERROR, "Function \"%s\" undefined.", iter->address.c_str());
+				char data[8] = {iter->numArgs,iter->numVars,iter->hasReturn,0, 0,0,0,0};
+				WriteLittleLong(data+4, address->Resolve());
+				out.write(data, 8);
+				StringTableObject strObj;
+				strObj.str = iter->label;
+				functionNames.push_back(strObj);
+			}
+
+			memcpy(chunkHeader, "FNAM", 4);
+			strPointersSize = 4*functionNames.size();
+			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(functionNames, 4+strPointersSize));
+			out.write(chunkHeader, 8);
+			WriteStringTable(out, functionNames);
+		}
 	}
 
 	return out.str();
