@@ -84,7 +84,7 @@ class Assembler
 
 		// Use GetStringTableSize to assign offsets to the string table.
 		static unsigned int	GetStringTableSize(StringTable &table, unsigned int offset);
-		static void			WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful=false);
+		static void			WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful=false, bool encrypt=false);
 
 		ByteCode		*code[2]; // 0 = end, 1 = start
 
@@ -98,7 +98,8 @@ class Assembler
 		InstructionMap	instructionMap;
 		LabelIndex		labelIndex;
 
-		Instruction	*InstructionByMnemonic(const std::string &name);
+		static std::string	EncryptString(const std::string &str, unsigned int offset);
+		Instruction			*InstructionByMnemonic(const std::string &name);
 };
 
 #endif /* __ASSEMBLER_H__ */

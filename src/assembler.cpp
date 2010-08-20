@@ -496,16 +496,17 @@ std::string Assembler::Assemble(Scanner &sc)
 	code[1]->PushOffset(8);
 	unsigned int size = GetByteCodeSize()+8;
 
-	char header[8] = {'A','C','S','e', WriteLittleLongDirect(size) };
+	// first 8 bytes go in the header, the rest are technically a footer.
+	char header[24] = {'A','C','S',0, WriteLittleLongDirect(size), WriteLittleLongDirect(size), 'A','C','S','e', 0,0,0,0, 0,0,0,0 };
 	switch(g_format)
 	{
 		default:
 			break;
 		case FORMAT_HEXEN:
-			header[3] = '\0';
+			WriteLittleLong(header+4, size);
 			break;
 		case FORMAT_ZDOOMOLD:
-			header[3] = 'E';
+			header[11] = 'E';
 			break;
 	}
 	out.write(header, 8);
@@ -606,50 +607,27 @@ std::string Assembler::Assemble(Scanner &sc)
 	{
 		// Write the Scripts Directory
 		char chunkHeader[8] = {'S','P','T','R',0,0,0,0};
-		switch(g_format)
+		WriteLittleLong(chunkHeader+4, scripts.size()*8);
+		out.write(chunkHeader, 8);
+		for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
 		{
-			default:
-			{
-				WriteLittleLong(chunkHeader+4, scripts.size()*8);
-				out.write(chunkHeader, 8);
-				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
-				{
-					const Constant *address = ResolveLabel(iter->address);
-					if(address == NULL)
-						sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
-					char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
-					WriteLittleShort(sptr, iter->number);
-					WriteLittleLong(sptr+4, address->Resolve(this));
-					out.write(sptr, 8);
-				}
-				break;
-			}
-			case FORMAT_ZDOOMOLD:
-			{
-				WriteLittleLong(chunkHeader+4, scripts.size()*12);
-				out.write(chunkHeader, 8);
-				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
-				{
-					const Constant *address = ResolveLabel(iter->address);
-					if(address == NULL)
-						sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
-					char sptr[12];
-					WriteLittleShort(sptr, iter->number);
-					WriteLittleShort(sptr+2, iter->type);
-					WriteLittleLong(sptr+4, address->Resolve(this));
-					WriteLittleLong(sptr+8, iter->args);
-					out.write(sptr, 12);
-				}
-				break;
-			}
+			const Constant *address = ResolveLabel(iter->address);
+			if(address == NULL)
+				sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
+			char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
+			WriteLittleShort(sptr, iter->number);
+			WriteLittleLong(sptr+4, address->Resolve(this));
+			out.write(sptr, 8);
 		}
 
 		// String table directory
 		unsigned int strPointersSize = 4*stringTable.size();
 		memcpy(chunkHeader, "STRL", 4);
+		if(g_encryptStrings)
+			chunkHeader[3] = 'E';
 		WriteLittleLong(chunkHeader+4, 12+strPointersSize+GetStringTableSize(stringTable, 12+strPointersSize));
 		out.write(chunkHeader, 8);
-		WriteStringTable(out, stringTable, true);
+		WriteStringTable(out, stringTable, true, g_encryptStrings);
 
 		// Library Imports
 		if(loadImports.size() > 0)
@@ -690,9 +668,26 @@ std::string Assembler::Assemble(Scanner &sc)
 			out.write(chunkHeader, 8);
 			WriteStringTable(out, functionNames);
 		}
+
+		unsigned int newHeaderOffset = static_cast<unsigned int> (out.tellp())+8;
+		out.write(header+8, 16);
+		WriteLittleLong(header+4, newHeaderOffset);
+		out.seekp(4, ios_base::beg);
+		out.write(header+4, 4);
 	}
 
 	return out.str();
+}
+
+string Assembler::EncryptString(const string &str, unsigned int offset)
+{
+	unsigned int key = offset*157135;
+	string newStr = str;
+	unsigned int i = 0;
+	while(i < str.length())
+		newStr[i] ^= key+((i++)>>1);
+	newStr.append(1, 0^(key+(i>>1)));
+	return newStr;
 }
 
 unsigned int Assembler::GetByteCodeSize() const
@@ -919,7 +914,7 @@ const Assembler::Constant *Assembler::ResolveLabel(const string &label) const
 	return NULL;
 }
 
-void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful)
+void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful, bool encrypt)
 {
 	char header[12] = {0,0,0,0, WriteLittleLongDirect(table.size()), 0,0,0,0};
 	if(wasteful)
@@ -937,5 +932,10 @@ void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, boo
 	out.write(data, table.size()*4);
 	delete[] data;
 	for(StringTable::const_iterator iter = table.begin();iter != table.end();iter++)
-		out.write(iter->str.c_str(), iter->str.length()+1);
+	{
+		if(encrypt)
+			out.write(EncryptString(iter->str, iter->offset).c_str(), iter->str.length()+1);
+		else
+			out.write(iter->str.c_str(), iter->str.length()+1);
+	}
 }

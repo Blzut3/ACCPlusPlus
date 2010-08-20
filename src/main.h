@@ -52,6 +52,7 @@ void		Print(MessageLevel level, const char* error, ...);
 const char*	ReadFile(const char* filename);
 void		WriteFile(const char* filename, const char* data, int size=-1);
 
+extern bool g_encryptStrings;
 extern ByteCodeFormat g_format;
 extern Language g_language;
 extern bool	g_verbose;

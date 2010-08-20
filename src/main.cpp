@@ -41,6 +41,7 @@ using namespace std;
 
 list<string> includeDirs;
 
+bool g_encryptStrings = false;
 ByteCodeFormat g_format = FORMAT_ZDOOM;
 Language g_language = LANG_ACSPP;
 bool g_verbose = false;
@@ -216,6 +217,8 @@ int main(int argc, char* argv[])
 		{
 			if(strcmp(argv[i], "--verbose") == 0)
 				g_verbose = true;
+			else if(strcmp(argv[i], "--encryptstrings") == 0)
+				g_encryptStrings = true;
 			else if(strcmp(argv[i], "--format") == 0)
 			{
 				CHECKNEXTARG;
@@ -248,6 +251,7 @@ int main(int argc, char* argv[])
 					"  -x <lang>         Change the language, valid values are:\n"
 					"        acs\n"
 					"        acs++\n"
+					"  --encryptstrings  Encrypts the strings in the string table.\n"
 					"\n"
 					"Writen by Braden \"Blzut3\" Obrzut\n"
 					"http://bitowl.com\n";
