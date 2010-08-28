@@ -71,12 +71,15 @@ class Assembler
 				int	Resolve(const Assembler *assembler=NULL) const;
 		};
 		friend class Constant;
+		struct Function;
+		struct MapArray;
 		struct Script;
 		struct StringTableObject;
 		typedef std::list<StringTableObject> StringTable;
 
 		unsigned int	GetByteCodeSize() const;
 		void			Optimize();
+		Constant		ParseConstant(Scanner &sc) const;
 		void			ParseMnemonic(Scanner &sc, bool direct);
 		void			ParseScriptsDirectory(Scanner &sc);
 		void			ParseStringTable(Scanner &sc);

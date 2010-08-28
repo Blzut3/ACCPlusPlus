@@ -279,7 +279,7 @@ struct Assembler::StringTableObject
 		unsigned int	offset;
 };
 
-struct Function
+struct Assembler::Function
 {
 	public:
 		short	numArgs;
@@ -287,6 +287,16 @@ struct Function
 		bool	hasReturn;
 		string	address;
 		string	label;
+};
+
+struct Assembler::MapArray
+{
+	public:
+		bool						import;
+		unsigned int				number;
+		unsigned int				size;
+		list<Assembler::Constant>	values;
+		string						label; // Used for imports.
 };
 
 Assembler::Constant::Constant(const string &str) : type(DYNAMIC)
@@ -355,6 +365,7 @@ std::string Assembler::Assemble(Scanner &sc)
 {
 	list<string> loadImports;
 	list<Function> functions;
+	list<MapArray> mapArrays;
 
 	stringstream out(ios_base::out|ios_base::binary);
 	while(sc.GetNextToken())
@@ -402,7 +413,7 @@ std::string Assembler::Assemble(Scanner &sc)
 					while(sc.CheckToken(','));
 					continue;
 				}
-				if(sc.str.compare("load") == 0)
+				else if(sc.str.compare("load") == 0)
 				{
 					// Not supported by Hexen compatible scripts.
 					if(g_format == FORMAT_HEXEN)
@@ -415,7 +426,49 @@ std::string Assembler::Assemble(Scanner &sc)
 					while(sc.CheckToken(','));
 					continue;
 				}
-				if(sc.str.compare("strings") == 0)
+				else if(sc.str.compare("maparrays") == 0)
+				{
+					// Not supported by Hexen compatible scripts.
+					if(g_format == FORMAT_HEXEN)
+						Print(ML_WARNING, "Functions are not supported by Hexen compatible scripts.");
+					do
+					{
+						MapArray array;
+						array.import = false;
+						string label;
+						if(sc.CheckToken(TK_Identifier))
+						{
+							label = sc.str;
+							sc.MustGetToken(':');
+						}
+						sc.MustGetToken(TK_IntConst);
+						if(!label.empty())
+							labelIndex.insert(pair<string, Constant>(label, sc.number));
+						array.number = sc.number;
+						sc.MustGetToken(TK_IntConst);
+						array.size = sc.number;
+						if(sc.CheckToken(TK_Identifier))
+						{
+							array.import = true;
+							array.label = sc.str;
+						}
+						else if(sc.CheckToken('{'))
+						{
+							do
+							{
+								array.values.push_back(ParseConstant(sc));
+							}
+							while(sc.CheckToken(','));
+							sc.MustGetToken('}');
+							if(array.values.size() != array.size)
+								sc.ScriptMessage(Scanner::ERROR, "Array defined with %d values, but initialized with %d.", array.size, array.values.size());
+						}
+						mapArrays.push_back(array);
+					}
+					while(sc.CheckToken(','));
+					continue;
+				}
+				else if(sc.str.compare("strings") == 0)
 				{
 					ParseStringTable(sc);
 					continue;
@@ -652,8 +705,8 @@ std::string Assembler::Assemble(Scanner &sc)
 			for(list<Function>::const_iterator iter = functions.begin();iter != functions.end();iter++)
 			{
 				const Constant *address = ResolveLabel(iter->address);
-					if(address == NULL)
-						sc.ScriptMessage(Scanner::ERROR, "Function \"%s\" undefined.", iter->address.c_str());
+				if(address == NULL)
+					sc.ScriptMessage(Scanner::ERROR, "Function \"%s\" undefined.", iter->address.c_str());
 				char data[8] = {iter->numArgs,iter->numVars,iter->hasReturn,0, 0,0,0,0};
 				WriteLittleLong(data+4, address->Resolve());
 				out.write(data, 8);
@@ -667,6 +720,78 @@ std::string Assembler::Assemble(Scanner &sc)
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(functionNames, 4+strPointersSize));
 			out.write(chunkHeader, 8);
 			WriteStringTable(out, functionNames);
+		}
+
+		// Map Arrays
+		if(mapArrays.size() > 0)
+		{
+			// We'll need to size the number of imported arrays and normal.
+			unsigned int arrayChunkSizes[2] = {0, 4};
+			unsigned int numArrayImports = 0;
+
+			// To do this we might as well use the loop we use to dump init
+			// data.
+			for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+			{
+				if(iter->import)
+				{
+					arrayChunkSizes[1] += 9 + iter->label.length();
+					numArrayImports++;
+					continue;
+				}
+				else
+				{
+					arrayChunkSizes[0] += 8;
+					if(iter->values.size() == 0)
+						continue;
+				}
+
+				memcpy(chunkHeader, "AINI", 4);
+				WriteLittleLong(chunkHeader+4, (iter->size+1)*4);
+				out.write(chunkHeader, 8);
+				char* data = new char[(iter->size+1)*4];
+				char* tmp = data+4;
+				WriteLittleLong(data, iter->number);
+				for(list<Constant>::const_iterator citer = iter->values.begin();citer != iter->values.end();citer++)
+				{
+					WriteLittleLong(tmp, citer->Resolve(this));
+					tmp += 4;
+				}
+				out.write(data, (iter->size+1)*4);
+				delete[] data;
+			}
+
+			// Write the information on the arrays.
+			if(arrayChunkSizes[0] > 0)
+			{
+				memcpy(chunkHeader, "ARAY", 4);
+				WriteLittleLong(chunkHeader+4, arrayChunkSizes[0]);
+				out.write(chunkHeader, 8);
+				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+				{
+					if(iter->import)
+						continue;
+					char data[8] = {WriteLittleLongDirect(iter->number), WriteLittleLongDirect(iter->size)};
+					out.write(data, 8);
+				}
+			}
+
+			if(numArrayImports > 0)
+			{
+				memcpy(chunkHeader, "AIMP", 4);
+				WriteLittleLong(chunkHeader+4, arrayChunkSizes[1]);
+				out.write(chunkHeader, 8);
+				char numArrayImportsOut[4] = {WriteLittleLongDirect(numArrayImports)};
+				out.write(numArrayImportsOut, 4);
+				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+				{
+					if(!iter->import)
+						continue;
+					char data[8] = {WriteLittleLongDirect(iter->number), WriteLittleLongDirect(iter->size)};
+					out.write(data, 8);
+					out.write(iter->label.c_str(), iter->label.length()+1);
+				}
+			}
 		}
 
 		unsigned int newHeaderOffset = static_cast<unsigned int> (out.tellp())+8;
@@ -775,6 +900,14 @@ void Assembler::Optimize()
 
 		pCode = pCode->Next();
 	}
+}
+
+Assembler::Constant Assembler::ParseConstant(Scanner &sc) const
+{
+	if(sc.CheckToken(TK_Identifier))
+		return Constant(sc.str);
+	sc.MustGetToken(TK_IntConst);
+	return Constant(sc.number);
 }
 
 void Assembler::ParseMnemonic(Scanner &sc, bool direct)
