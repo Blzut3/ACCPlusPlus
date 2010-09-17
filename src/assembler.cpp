@@ -293,10 +293,21 @@ struct Assembler::MapArray
 {
 	public:
 		bool						import;
+		bool						strings;
 		unsigned int				number;
 		unsigned int				size;
 		list<Assembler::Constant>	values;
 		string						label; // Used for imports.
+};
+
+struct Assembler::MapVariable
+{
+	public:
+		bool				import;
+		bool				isString;
+		unsigned int		number;
+		Assembler::Constant	value;
+		string				label; // Used for imports.
 };
 
 Assembler::Constant::Constant(const string &str) : type(DYNAMIC)
@@ -366,6 +377,8 @@ std::string Assembler::Assemble(Scanner &sc)
 	list<string> loadImports;
 	list<Function> functions;
 	list<MapArray> mapArrays;
+	list<MapVariable> mapVariables;
+	map<unsigned short, string> mapVariableNames; // Arrays and Variables.
 
 	stringstream out(ios_base::out|ios_base::binary);
 	while(sc.GetNextToken())
@@ -430,11 +443,12 @@ std::string Assembler::Assemble(Scanner &sc)
 				{
 					// Not supported by Hexen compatible scripts.
 					if(g_format == FORMAT_HEXEN)
-						Print(ML_WARNING, "Functions are not supported by Hexen compatible scripts.");
+						Print(ML_WARNING, "Map arrays are not supported by Hexen compatible scripts.");
 					do
 					{
 						MapArray array;
 						array.import = false;
+						array.strings = false;
 						string label;
 						if(sc.CheckToken(TK_Identifier))
 						{
@@ -443,7 +457,10 @@ std::string Assembler::Assemble(Scanner &sc)
 						}
 						sc.MustGetToken(TK_IntConst);
 						if(!label.empty())
+						{
 							labelIndex.insert(pair<string, Constant>(label, sc.number));
+							mapVariableNames.insert(pair<short, string>(sc.number, label));
+						}
 						array.number = sc.number;
 						sc.MustGetToken(TK_IntConst);
 						array.size = sc.number;
@@ -460,10 +477,64 @@ std::string Assembler::Assemble(Scanner &sc)
 							}
 							while(sc.CheckToken(','));
 							sc.MustGetToken('}');
+							if(sc.CheckToken(':'))
+							{
+								sc.MustGetToken(TK_Identifier);
+								if(sc.str.compare("strings") == 0)
+									array.strings = true;
+								else
+									sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
+							}
 							if(array.values.size() != array.size)
 								sc.ScriptMessage(Scanner::ERROR, "Array defined with %d values, but initialized with %d.", array.size, array.values.size());
 						}
 						mapArrays.push_back(array);
+					}
+					while(sc.CheckToken(','));
+					continue;
+				}
+				else if(sc.str.compare("mapvariables") == 0)
+				{
+					// Not supported by Hexen compatible scripts.
+					if(g_format == FORMAT_HEXEN)
+						Print(ML_WARNING, "Map variable initialization is not supported by Hexen compatible scripts.");
+					do
+					{
+						MapVariable var;
+						var.import = false;
+						var.isString = false;
+						string label;
+						if(sc.CheckToken(TK_Identifier))
+						{
+							label = sc.str;
+							sc.MustGetToken(':');
+						}
+						sc.MustGetToken(TK_IntConst);
+						if(!label.empty())
+						{
+							labelIndex.insert(pair<string, Constant>(label, sc.number));
+							mapVariableNames.insert(pair<short, string>(sc.number, label));
+						}
+						var.number = sc.number;
+						if(sc.CheckToken(TK_Identifier))
+						{
+							var.import = true;
+							var.label = sc.str;
+						}
+						else if(sc.CheckToken('{'))
+						{
+							var.value = ParseConstant(sc);
+							sc.MustGetToken('}');
+							if(sc.CheckToken(':'))
+							{
+								sc.MustGetToken(TK_Identifier);
+								if(sc.str.compare("strings") == 0)
+									var.isString = true;
+								else
+									sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
+							}
+						}
+						mapVariables.push_back(var);
 					}
 					while(sc.CheckToken(','));
 					continue;
@@ -728,6 +799,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			// We'll need to size the number of imported arrays and normal.
 			unsigned int arrayChunkSizes[2] = {0, 4};
 			unsigned int numArrayImports = 0;
+			unsigned int numStringArrays = 0;
 
 			// To do this we might as well use the loop we use to dump init
 			// data.
@@ -745,6 +817,9 @@ std::string Assembler::Assemble(Scanner &sc)
 					if(iter->values.size() == 0)
 						continue;
 				}
+
+				if(iter->strings)
+					numStringArrays++;
 
 				memcpy(chunkHeader, "AINI", 4);
 				WriteLittleLong(chunkHeader+4, (iter->size+1)*4);
@@ -792,6 +867,114 @@ std::string Assembler::Assemble(Scanner &sc)
 					out.write(iter->label.c_str(), iter->label.length()+1);
 				}
 			}
+
+			if(numStringArrays > 0)
+			{
+				memcpy(chunkHeader, "ASTR", 4);
+				WriteLittleLong(chunkHeader+4, numStringArrays*4);
+				out.write(chunkHeader, 8);
+				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+				{
+					if(iter->import || !iter->strings)
+						continue;
+					char data[4] = {WriteLittleLongDirect(iter->number)};
+					out.write(data, 4);
+				}
+			}
+		}
+
+		// Map Variables
+		if(mapArrays.size() > 0)
+		{
+			// Pretty much the same deal as with arrays.
+			unsigned int importChunkSize = 0;
+			unsigned int numVarImports = 0;
+			unsigned int numStringVars = 0;
+
+			unsigned int varStart = 0xFFFFFFFF;
+			unsigned int varEnd = 0;
+
+			for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+			{
+				if(iter->import)
+				{
+					importChunkSize += 5 + iter->label.length();
+					numVarImports++;
+					continue;
+				}
+
+				if(iter->isString)
+					numStringVars++;
+
+				if(iter->number < varStart)
+					varStart = iter->number;
+				if(iter->number > varEnd)
+					varEnd = iter->number;
+			}
+
+			if(varEnd >= varStart)
+			{
+				memcpy(chunkHeader, "MINI", 4);
+				WriteLittleLong(chunkHeader+4, (varEnd-varStart+2)*4);
+				out.write(chunkHeader, 8);
+				char* data = new char[varStart];
+				WriteLittleLong(data, varEnd-varStart+1);
+				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+				{
+					WriteLittleLong(data+4+(iter->number - varStart), iter->value.Resolve(this));
+				}
+				out.write(data, (varEnd-varStart+2)*4);
+				delete[] data;
+			}
+
+			if(numVarImports > 0)
+			{
+				memcpy(chunkHeader, "MIMP", 4);
+				WriteLittleLong(chunkHeader+4, importChunkSize);
+				out.write(chunkHeader, 8);
+				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+				{
+					if(!iter->import)
+						continue;
+					char data[4] = {WriteLittleLongDirect(iter->number)};
+					out.write(data, 4);
+					out.write(iter->label.c_str(), iter->label.length()+1);
+				}
+			}
+
+			if(numStringVars > 0)
+			{
+				memcpy(chunkHeader, "MSTR", 4);
+				WriteLittleLong(chunkHeader+4, numStringVars*4);
+				out.write(chunkHeader, 8);
+				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+				{
+					if(iter->import || !iter->isString)
+						continue;
+					char data[4] = {WriteLittleLongDirect(iter->number)};
+					out.write(data, 4);
+				}
+			}
+		}
+
+		// Generate Map array/variable string table.
+		if(mapVariableNames.size() > 0)
+		{
+			StringTable mapNameTable;
+			for(unsigned short i = 0;i <= mapVariableNames.rbegin()->first;i++)
+			{
+				StringTableObject strObj;
+				map<unsigned short, string>::const_iterator item = mapVariableNames.find(i);
+				if(item != mapVariableNames.end())
+					strObj.str = item->second;
+				mapNameTable.push_back(strObj);
+			}
+
+			strPointersSize = 4*mapNameTable.size();
+			memcpy(chunkHeader, "MEXP", 4);
+			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(mapNameTable, 4+strPointersSize));
+			out.write(chunkHeader, 8);
+			WriteStringTable(out, mapNameTable);
 		}
 
 		unsigned int newHeaderOffset = static_cast<unsigned int> (out.tellp())+8;

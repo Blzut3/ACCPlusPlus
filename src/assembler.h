@@ -73,6 +73,7 @@ class Assembler
 		friend class Constant;
 		struct Function;
 		struct MapArray;
+		struct MapVariable;
 		struct Script;
 		struct StringTableObject;
 		typedef std::list<StringTableObject> StringTable;
