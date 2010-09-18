@@ -58,6 +58,7 @@ extern Language g_language;
 extern bool	g_verbose;
 
 #define WriteLittleLongDirect(integer) (char)(integer&0xFF),(char)((integer>>8)&0xFF),(char)((integer>>16)&0xFF),(char)((integer>>24)&0xFF)
+#define WriteLittleShortDirect(integer) (char)(integer&0xFF),(char)((integer>>8)&0xFF)
 static inline void WriteLittleLong(char* buffer, unsigned int value)
 {
 	buffer[0] = (char)(value&0xFF);

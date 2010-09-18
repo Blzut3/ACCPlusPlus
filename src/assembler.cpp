@@ -270,6 +270,7 @@ struct Assembler::Script
 		int		flags;
 		short	args;
 		string	address;
+		short	varCount;
 };
 
 struct Assembler::StringTableObject
@@ -730,6 +731,8 @@ std::string Assembler::Assemble(Scanner &sc)
 	else
 	{
 		// Write the Scripts Directory
+		unsigned int numScriptsWithVarCount = 0;
+		unsigned int numScriptsWithFlags = 0;
 		char chunkHeader[8] = {'S','P','T','R',0,0,0,0};
 		WriteLittleLong(chunkHeader+4, scripts.size()*8);
 		out.write(chunkHeader, 8);
@@ -742,6 +745,41 @@ std::string Assembler::Assemble(Scanner &sc)
 			WriteLittleShort(sptr, iter->number);
 			WriteLittleLong(sptr+4, address->Resolve(this));
 			out.write(sptr, 8);
+
+			if(iter->flags != 0)
+				numScriptsWithFlags++;
+			if(iter->varCount != 20)
+				numScriptsWithVarCount++;
+		}
+
+		if(numScriptsWithFlags > 0)
+		{
+			memcpy(chunkHeader, "SFLG", 4);
+			WriteLittleLong(chunkHeader+4, numScriptsWithFlags*4);
+			out.write(chunkHeader, 8);
+			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+			{
+				if(iter->flags == 0)
+					continue;
+
+				char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->flags)};
+				out.write(data, 4);
+			}
+		}
+
+		if(numScriptsWithVarCount > 0)
+		{
+			memcpy(chunkHeader, "SVCT", 4);
+			WriteLittleLong(chunkHeader+4, numScriptsWithVarCount*4);
+			out.write(chunkHeader, 8);
+			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+			{
+				if(iter->varCount == 20)
+					continue;
+
+				char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->varCount)};
+				out.write(data, 4);
+			}
 		}
 
 		// String table directory
@@ -1160,6 +1198,8 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 
 void Assembler::ParseScriptsDirectory(Scanner &sc)
 {
+	bool warnHexenFlags = false;
+	bool warnHexenVarCount = false;
 	do
 	{
 		Script script;
@@ -1173,10 +1213,33 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 		script.args = sc.number;
 		sc.MustGetToken(TK_Identifier);
 		script.address = sc.str;
-		scripts.push_back(script);
 
+		if(sc.CheckToken('['))
+		{
+			sc.MustGetToken(TK_IntConst);
+			script.varCount = sc.number;
+			sc.MustGetToken(']');
+			if(!warnHexenVarCount && g_format == FORMAT_HEXEN)
+			{
+				Print(ML_WARNING, "Script var count changes are not supported by Hexen compatible scripts.");
+				warnHexenVarCount = true;
+			}
+		}
+		else
+			script.varCount = 20;
+
+		script.flags = 0;
 		while(sc.CheckToken(TK_IntConst))
+		{
+			if(!warnHexenFlags && g_format == FORMAT_HEXEN)
+			{
+				Print(ML_WARNING, "Script flags are not supported by Hexen compatible scripts.");
+				warnHexenFlags = true;
+			}
 			script.flags |= 1<<(sc.number-1);
+		}
+
+		scripts.push_back(script);
 	}
 	while(sc.CheckToken(','));
 }
