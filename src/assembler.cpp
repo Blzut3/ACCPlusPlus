@@ -375,248 +375,10 @@ std::string Assembler::Assemble(const string &input)
 
 std::string Assembler::Assemble(Scanner &sc)
 {
-	list<string> loadImports;
-	list<Function> functions;
-	list<MapArray> mapArrays;
-	list<MapVariable> mapVariables;
-	map<unsigned short, string> mapVariableNames; // Arrays and Variables.
-
-	stringstream out(ios_base::out|ios_base::binary);
-	while(sc.GetNextToken())
-	{
-		if(sc.token == TK_Identifier)
-		{
-			if(sc.str.compare("mnemonic") == 0)
-			{
-				ParseMnemonic(sc, false);
-				continue;
-			}
-			else if(sc.str.compare("constmnemonic") == 0)
-			{
-				ParseMnemonic(sc, true);
-				continue;
-			}
-			else if(sc.str.compare("section") == 0)
-			{
-				sc.MustGetToken(TK_Identifier);
-				if(sc.str.compare("functions") == 0)
-				{
-					// Not supported by Hexen compatible scripts.
-					if(g_format == FORMAT_HEXEN)
-						Print(ML_WARNING, "Functions are not supported by Hexen compatible scripts.");
-					do
-					{
-						Function func;
-						if(sc.CheckToken(TK_Identifier))
-						{
-							func.label = sc.str;
-							labelIndex.insert(pair<string, Constant>(sc.str, functions.size()));
-							sc.MustGetToken(':');
-						}
-
-						sc.MustGetToken(TK_IntConst);
-						func.numArgs = sc.number;
-						sc.MustGetToken(TK_IntConst);
-						func.numVars = sc.number;
-						sc.MustGetToken(TK_IntConst);
-						func.hasReturn = sc.number != 0;
-						sc.MustGetToken(TK_Identifier);
-						func.address = sc.str;
-						functions.push_back(func);
-					}
-					while(sc.CheckToken(','));
-					continue;
-				}
-				else if(sc.str.compare("load") == 0)
-				{
-					// Not supported by Hexen compatible scripts.
-					if(g_format == FORMAT_HEXEN)
-						Print(ML_WARNING, "Library imports not supported by Hexen compatible scripts.");
-					do
-					{
-						sc.MustGetToken(TK_StringConst);
-						loadImports.push_back(sc.str);
-					}
-					while(sc.CheckToken(','));
-					continue;
-				}
-				else if(sc.str.compare("maparrays") == 0)
-				{
-					// Not supported by Hexen compatible scripts.
-					if(g_format == FORMAT_HEXEN)
-						Print(ML_WARNING, "Map arrays are not supported by Hexen compatible scripts.");
-					do
-					{
-						MapArray array;
-						array.import = false;
-						array.strings = false;
-						string label;
-						if(sc.CheckToken(TK_Identifier))
-						{
-							label = sc.str;
-							sc.MustGetToken(':');
-						}
-						sc.MustGetToken(TK_IntConst);
-						if(!label.empty())
-						{
-							labelIndex.insert(pair<string, Constant>(label, sc.number));
-							mapVariableNames.insert(pair<short, string>(sc.number, label));
-						}
-						array.number = sc.number;
-						sc.MustGetToken(TK_IntConst);
-						array.size = sc.number;
-						if(sc.CheckToken(TK_Identifier))
-						{
-							array.import = true;
-							array.label = sc.str;
-						}
-						else if(sc.CheckToken('{'))
-						{
-							do
-							{
-								array.values.push_back(ParseConstant(sc));
-							}
-							while(sc.CheckToken(','));
-							sc.MustGetToken('}');
-							if(sc.CheckToken(':'))
-							{
-								sc.MustGetToken(TK_Identifier);
-								if(sc.str.compare("strings") == 0)
-									array.strings = true;
-								else
-									sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
-							}
-							if(array.values.size() != array.size)
-								sc.ScriptMessage(Scanner::ERROR, "Array defined with %d values, but initialized with %d.", array.size, array.values.size());
-						}
-						mapArrays.push_back(array);
-					}
-					while(sc.CheckToken(','));
-					continue;
-				}
-				else if(sc.str.compare("mapvariables") == 0)
-				{
-					// Not supported by Hexen compatible scripts.
-					if(g_format == FORMAT_HEXEN)
-						Print(ML_WARNING, "Map variable initialization is not supported by Hexen compatible scripts.");
-					do
-					{
-						MapVariable var;
-						var.import = false;
-						var.isString = false;
-						string label;
-						if(sc.CheckToken(TK_Identifier))
-						{
-							label = sc.str;
-							sc.MustGetToken(':');
-						}
-						sc.MustGetToken(TK_IntConst);
-						if(!label.empty())
-						{
-							labelIndex.insert(pair<string, Constant>(label, sc.number));
-							mapVariableNames.insert(pair<short, string>(sc.number, label));
-						}
-						var.number = sc.number;
-						if(sc.CheckToken(TK_Identifier))
-						{
-							var.import = true;
-							var.label = sc.str;
-						}
-						else if(sc.CheckToken('{'))
-						{
-							var.value = ParseConstant(sc);
-							sc.MustGetToken('}');
-							if(sc.CheckToken(':'))
-							{
-								sc.MustGetToken(TK_Identifier);
-								if(sc.str.compare("strings") == 0)
-									var.isString = true;
-								else
-									sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
-							}
-						}
-						mapVariables.push_back(var);
-					}
-					while(sc.CheckToken(','));
-					continue;
-				}
-				else if(sc.str.compare("strings") == 0)
-				{
-					ParseStringTable(sc);
-					continue;
-				}
-				else if(sc.str.compare("scripts") == 0)
-				{
-					ParseScriptsDirectory(sc);
-					continue;
-				}
-				sc.ScriptMessage(Scanner::ERROR, "Unknown section \"%s\".", sc.str.c_str());
-				continue;
-			}
-
-			// If we get a colon we have a label
-			string identifier = sc.str;
-			if(sc.CheckToken(':'))
-			{
-				labelIndex.insert(pair<string, Constant>(identifier, Constant(code[0]->Next())));
-				code[0]->Next()->SetLabeled(true);
-				continue;
-			}
-
-			ToUpper(identifier);
-			Instruction *instr = InstructionByMnemonic(identifier);
-			if(instr == NULL)
-				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", identifier.c_str());
-
-			// Create our code storage.
-			code[0] = code[0]->Next();
-			code[0]->Allocate(instr);
-			unsigned char i = 0;
-			int lastValue = 0;
-			for(string::iterator iter = instr->argFormat.begin();iter != instr->argFormat.end();iter++)
-			{
-				if(*iter == '-')
-				{
-					code[0]->AllocateArgumentSpace(i - 1);
-					while(lastValue-- > 0)
-					{
-						sc.MustGetToken(',');
-						if(sc.CheckToken(TK_Identifier))
-							code[0]->SetArgument(i++, sc.str);
-						else
-						{
-							sc.MustGetToken(TK_IntConst);
-							code[0]->SetArgument(i++, sc.number);
-						}
-					}
-					continue;
-				}
-				else if(*iter == '+')
-					continue;
-
-				if(i != 0)
-					sc.MustGetToken(',');
-
-				if(sc.CheckToken(TK_Identifier))
-				{
-					code[0]->SetArgument(i++, sc.str);
-					lastValue = 0;
-				}
-				else
-				{
-					sc.MustGetToken(TK_IntConst);
-					lastValue = sc.number;
-					code[0]->SetArgument(i++, lastValue);
-				}
-			}
-		}
-		else if(sc.token == '}')
-			break;
-		else
-			sc.ScriptMessage(Scanner::ERROR, "Expected assembler instruction.");
-	}
+	Parse(sc);
 	Optimize();
 
+	stringstream out(ios_base::out|ios_base::binary);
 	// Write header.
 	code[1]->PushOffset(8);
 	unsigned int size = GetByteCodeSize()+8;
@@ -1123,12 +885,253 @@ void Assembler::Optimize()
 	}
 }
 
+void Assembler::Parse(Scanner &sc)
+{
+	while(sc.GetNextToken())
+	{
+		if(sc.token == TK_Identifier)
+		{
+			// Check for some predefined keywords
+			if(sc.str.compare("mnemonic") == 0)
+			{
+				ParseMnemonic(sc, false);
+				continue;
+			}
+			else if(sc.str.compare("constmnemonic") == 0)
+			{
+				ParseMnemonic(sc, true);
+				continue;
+			}
+			else if(sc.str.compare("section") == 0)
+			{
+				sc.MustGetToken(TK_Identifier);
+				if(sc.str.compare("functions") == 0)
+					ParseFunctions(sc);
+				else if(sc.str.compare("load") == 0)
+					ParseLoad(sc);
+				else if(sc.str.compare("maparrays") == 0)
+					ParseMapArrays(sc);
+				else if(sc.str.compare("mapvariables") == 0)
+					ParseMapVariables(sc);
+				else if(sc.str.compare("scripts") == 0)
+					ParseScriptsDirectory(sc);
+				else if(sc.str.compare("strings") == 0)
+					ParseStringTable(sc);
+				else
+					sc.ScriptMessage(Scanner::ERROR, "Unknown section \"%s\".", sc.str.c_str());
+				continue;
+			}
+
+			// If we get a colon we have a label
+			string identifier = sc.str;
+			if(sc.CheckToken(':'))
+			{
+				labelIndex.insert(pair<string, Constant>(identifier, Constant(code[0]->Next())));
+				code[0]->Next()->SetLabeled(true);
+				continue;
+			}
+
+			ToUpper(identifier);
+			Instruction *instr = InstructionByMnemonic(identifier);
+			if(instr == NULL)
+				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", identifier.c_str());
+
+			// Create our code storage.
+			code[0] = code[0]->Next();
+			code[0]->Allocate(instr);
+			unsigned char i = 0;
+			int lastValue = 0;
+			for(string::iterator iter = instr->argFormat.begin();iter != instr->argFormat.end();iter++)
+			{
+				if(*iter == '-')
+				{
+					code[0]->AllocateArgumentSpace(i - 1);
+					while(lastValue-- > 0)
+					{
+						sc.MustGetToken(',');
+						if(sc.CheckToken(TK_Identifier))
+							code[0]->SetArgument(i++, sc.str);
+						else
+						{
+							sc.MustGetToken(TK_IntConst);
+							code[0]->SetArgument(i++, sc.number);
+						}
+					}
+					continue;
+				}
+				else if(*iter == '+')
+					continue;
+
+				if(i != 0)
+					sc.MustGetToken(',');
+
+				if(sc.CheckToken(TK_Identifier))
+				{
+					code[0]->SetArgument(i++, sc.str);
+					lastValue = 0;
+				}
+				else
+				{
+					sc.MustGetToken(TK_IntConst);
+					lastValue = sc.number;
+					code[0]->SetArgument(i++, lastValue);
+				}
+			}
+		}
+		else if(sc.token == '}')
+			break;
+		else
+			sc.ScriptMessage(Scanner::ERROR, "Expected assembler instruction.");
+	}
+}
+
 Assembler::Constant Assembler::ParseConstant(Scanner &sc) const
 {
 	if(sc.CheckToken(TK_Identifier))
 		return Constant(sc.str);
 	sc.MustGetToken(TK_IntConst);
 	return Constant(sc.number);
+}
+
+void Assembler::ParseFunctions(Scanner &sc)
+{
+	// Not supported by Hexen compatible scripts.
+	if(g_format == FORMAT_HEXEN)
+		Print(ML_WARNING, "Functions are not supported by Hexen compatible scripts.");
+	do
+	{
+		Function func;
+		if(sc.CheckToken(TK_Identifier))
+		{
+			func.label = sc.str;
+			labelIndex.insert(pair<string, Constant>(sc.str, functions.size()));
+			sc.MustGetToken(':');
+		}
+
+		sc.MustGetToken(TK_IntConst);
+		func.numArgs = sc.number;
+		sc.MustGetToken(TK_IntConst);
+		func.numVars = sc.number;
+		sc.MustGetToken(TK_IntConst);
+		func.hasReturn = sc.number != 0;
+		sc.MustGetToken(TK_Identifier);
+		func.address = sc.str;
+		functions.push_back(func);
+	}
+	while(sc.CheckToken(','));
+}
+
+void Assembler::ParseLoad(Scanner &sc)
+{
+	// Not supported by Hexen compatible scripts.
+	if(g_format == FORMAT_HEXEN)
+		Print(ML_WARNING, "Library imports not supported by Hexen compatible scripts.");
+	do
+	{
+		sc.MustGetToken(TK_StringConst);
+		loadImports.push_back(sc.str);
+	}
+	while(sc.CheckToken(','));
+}
+
+void Assembler::ParseMapArrays(Scanner &sc)
+{
+	// Not supported by Hexen compatible scripts.
+	if(g_format == FORMAT_HEXEN)
+		Print(ML_WARNING, "Map arrays are not supported by Hexen compatible scripts.");
+	do
+	{
+		MapArray array;
+		array.import = false;
+		array.strings = false;
+		string label;
+		if(sc.CheckToken(TK_Identifier))
+		{
+			label = sc.str;
+			sc.MustGetToken(':');
+		}
+		sc.MustGetToken(TK_IntConst);
+		if(!label.empty())
+		{
+			labelIndex.insert(pair<string, Constant>(label, sc.number));
+			mapVariableNames.insert(pair<short, string>(sc.number, label));
+		}
+		array.number = sc.number;
+		sc.MustGetToken(TK_IntConst);
+		array.size = sc.number;
+		if(sc.CheckToken(TK_Identifier))
+		{
+			array.import = true;
+			array.label = sc.str;
+		}
+		else if(sc.CheckToken('{'))
+		{
+			do
+			{
+				array.values.push_back(ParseConstant(sc));
+			}
+			while(sc.CheckToken(','));
+			sc.MustGetToken('}');
+			if(sc.CheckToken(':'))
+			{
+				sc.MustGetToken(TK_Identifier);
+				if(sc.str.compare("strings") == 0)
+					array.strings = true;
+				else
+					sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
+			}
+			if(array.values.size() != array.size)
+				sc.ScriptMessage(Scanner::ERROR, "Array defined with %d values, but initialized with %d.", array.size, array.values.size());
+		}
+		mapArrays.push_back(array);
+	}
+	while(sc.CheckToken(','));
+}
+
+void Assembler::ParseMapVariables(Scanner &sc)
+{
+	// Not supported by Hexen compatible scripts.
+	if(g_format == FORMAT_HEXEN)
+		Print(ML_WARNING, "Map variable initialization is not supported by Hexen compatible scripts.");
+	do
+	{
+		MapVariable var;
+		var.import = false;
+		var.isString = false;
+		string label;
+		if(sc.CheckToken(TK_Identifier))
+		{
+			label = sc.str;
+			sc.MustGetToken(':');
+		}
+		sc.MustGetToken(TK_IntConst);
+		if(!label.empty())
+		{
+			labelIndex.insert(pair<string, Constant>(label, sc.number));
+			mapVariableNames.insert(pair<short, string>(sc.number, label));
+		}
+		var.number = sc.number;
+		if(sc.CheckToken(TK_Identifier))
+		{
+			var.import = true;
+			var.label = sc.str;
+		}
+		else if(sc.CheckToken('{'))
+		{
+			var.value = ParseConstant(sc);
+			sc.MustGetToken('}');
+			if(sc.CheckToken(':'))
+			{
+				sc.MustGetToken(TK_Identifier);
+				if(sc.str.compare("strings") == 0)
+					var.isString = true;
+				else
+					sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
+			}
+		}
+		mapVariables.push_back(var);
+	}
+	while(sc.CheckToken(','));
 }
 
 void Assembler::ParseMnemonic(Scanner &sc, bool direct)

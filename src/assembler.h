@@ -31,7 +31,6 @@
 #include <list>
 #include <map>
 #include <string>
-#include <sstream>
 
 class Scanner;
 
@@ -80,7 +79,12 @@ class Assembler
 
 		unsigned int	GetByteCodeSize() const;
 		void			Optimize();
+		void			Parse(Scanner &sc);
 		Constant		ParseConstant(Scanner &sc) const;
+		void			ParseFunctions(Scanner &sc);
+		void			ParseLoad(Scanner &sc);
+		void			ParseMapArrays(Scanner &sc);
+		void			ParseMapVariables(Scanner &sc);
 		void			ParseMnemonic(Scanner &sc, bool direct);
 		void			ParseScriptsDirectory(Scanner &sc);
 		void			ParseStringTable(Scanner &sc);
@@ -92,8 +96,13 @@ class Assembler
 
 		ByteCode		*code[2]; // 0 = end, 1 = start
 
-		std::list<Script>	scripts;
-		StringTable			stringTable;
+		std::list<std::string>	loadImports;
+		std::list<Function>		functions;
+		std::list<MapArray>		mapArrays;
+		std::list<MapVariable>	mapVariables;
+		std::map<unsigned short, std::string> mapVariableNames; // Arrays and Variables.
+		std::list<Script>		scripts;
+		StringTable				stringTable;
 
 	private:
 		struct Instruction;
