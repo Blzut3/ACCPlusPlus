@@ -38,16 +38,19 @@ class ExpressionNode
 	public:
 		~ExpressionNode();
 
-		void	DumpExpression(std::stringstream &out) const;
+		void	DumpExpression(std::stringstream &out, std::string endLabel=std::string()) const;
 
 		static ExpressionNode	*ParseExpression(Scanner &sc, std::stringstream &out, ExpressionNode *root=NULL, unsigned char opLevel=255);
 	protected:
 		ExpressionNode(ExpressionNode *parent=NULL);
 
 		const ExpressionOperator	*op;
-		ExpressionNode				*term[2];
+		ExpressionNode				*term[3];
 		ExpressionNode				*parent;
 		int							value;
+
+		static unsigned int		nextJumpPoint;
+		static std::string		GetJumpPoint();
 };
 
 #endif /* __EXPRESSION_H__ */

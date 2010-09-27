@@ -28,57 +28,112 @@
 #include "expression.h"
 #include "scanner.h"
 
+#include <cstdio>
 #include <sstream>
 
 using namespace std;
+
+unsigned int ExpressionNode::nextJumpPoint = 0;
 
 static const struct ExpressionOperator
 {
 	unsigned char		token;
 	unsigned char		density;
 	const char* const	instruction;
+	unsigned char		operands;
 } operators[] =
 {
 	// List should start with a NOP and end with a NOP.
 	{ '\0', 0, "nop" },
 
-	{ '*', 5, "multiply" },
-	{ '/', 5, "divide" },
-	{ '%', 5, "modulus" },
-	{ '+', 6, "add" },
-	{ '-', 6, "subtract" },
-	{ TK_AndAnd, 13, "andlogical" },
-	{ TK_OrOr, 14, "orlogical" },
+//	{ TK_Increment,		2,	"",					1 },
+//	{ TK_Decrement,		2,	"",					1 },
+	{ '+',				3,	"nop",				1 },
+	{ '-',				3,	"unaryminus",		1 },
+	{ '!',				3,	"negatelogical",	1 },
+//	{ '~',				3,	"",					1 },
+#define BINARYOPSTART 4
+	{ '*',				5,	"multiply",			2 },
+	{ '/',				5,	"divide",			2 },
+	{ '%',				5,	"modulus",			2 },
+	{ '+',				6,	"add",				2 },
+	{ '-',				6,	"subtract",			2 },
+	{ TK_ShiftLeft,		7,	"lshift",			2 },
+	{ TK_ShiftRight,	7,	"rshift",			2 },
+	{ '<',				8,	"lt",				2 },
+	{ TK_LessEq,		8,	"le",				2 },
+	{ '>',				8,	"gt",				2 },
+	{ TK_GtrEq,			8,	"ge",				2 },
+	{ TK_EqEq,			9,	"eq",				2 },
+	{ TK_NotEq,			9,	"ne",				2 },
+	{ '&',				10,	"andbitwise",		2 },
+	{ '^',				11,	"eorbitwise",		2 },
+	{ '|',				12,	"orbitwise",		2 },
+	{ TK_AndAnd,		13,	"andlogical",		2 },
+	{ TK_OrOr,			14,	"orlogical",		2 },
+	{ '?',				15,	"ifnotgoto",		3 }, // Special handling
 
 	{ '\0', 255, "nop" }
 };
 
 ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent)
 {
-	term[0] = term[1] = NULL;
+	term[0] = term[1] = term[2] = NULL;
 }
 
 ExpressionNode::~ExpressionNode()
 {
-	delete term[0];
-	delete term[1];
+	for(unsigned char i = 0;i < 3;i++)
+	{
+		if(term[i] != NULL)
+			delete term[i];
+	}
 }
 
-void ExpressionNode::DumpExpression(stringstream &out) const
+void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) const
 {
+	bool writeEndLabel = endLabel.empty();
+	if(writeEndLabel)
+		endLabel = GetJumpPoint();
+
 	// Check if we have a value or term to push (left)
 	if(term[0] == NULL)
 		out << "pushnumber " << value << "\n";
 	else
-		term[0]->DumpExpression(out);
+		term[0]->DumpExpression(out, endLabel);
+
+	if(op->operands == 3) // Ternary
+	{
+		string elsePoint = GetJumpPoint();
+		string endPoint = writeEndLabel ? endLabel : GetJumpPoint();
+
+		out << op->instruction << " " << elsePoint << "\n";
+		if(term[1] != NULL)
+			term[1]->DumpExpression(out, endLabel);
+		out << "goto " << endPoint << "\n" << elsePoint << ":\n";
+		if(term[2] != NULL)
+			term[2]->DumpExpression(out, endLabel);
+		out << endPoint << ":\n";
+		return;
+	}
 
 	// right term
 	if(term[1] != NULL)
-		term[1]->DumpExpression(out);
+		term[1]->DumpExpression(out, endLabel);
 
 	// Print the instruction
 	if(op->token != '\0')
 		out << op->instruction << "\n";
+
+	if(writeEndLabel)
+		out << endLabel << ":\n";
+}
+
+string ExpressionNode::GetJumpPoint()
+{
+	char pointName[14];
+	sprintf(pointName, "Expr%09X", nextJumpPoint++);
+	return pointName;
 }
 
 ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, ExpressionNode *root, unsigned char opLevel)
@@ -114,35 +169,45 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 		}
 		else
 		{
-			// Go through the operators list until we either hit the end or an
-			// operator that has too high of a priority (what I'm calling density)
-			for(unsigned char i = 1;operators[i].token != '\0' && operators[i].density <= initialLevel;i++)
+			// ternary operator support.
+			if(thisNode->parent != NULL && thisNode->parent->op->operands == 3 && thisNode->parent->term[2] == NULL)
 			{
-				if(sc.CheckToken(operators[i].token))
+				sc.MustGetToken(':');
+				thisNode = thisNode->parent->term[2] = new ExpressionNode(thisNode);
+				awaitingTerm = true;
+			}
+			else
+			{
+				// Go through the operators list until we either hit the end or an
+				// operator that has too high of a priority (what I'm calling density)
+				for(unsigned char i = BINARYOPSTART;operators[i].token != '\0' && operators[i].density <= initialLevel;i++)
 				{
-					if(operators[i].density <= opLevel)
+					if(sc.CheckToken(operators[i].token))
 					{
-						opLevel = operators[i].density;
-						thisNode->op = &operators[i];
-						thisNode = thisNode->term[1] = new ExpressionNode(thisNode);
-						awaitingTerm = true;
-						break;
-					}
-					else
-					{
-						// We need to relink our tree to fit the new node.
-						ExpressionNode *newRoot = new ExpressionNode(root->parent);
-						if(root->parent != NULL)
+						if(operators[i].density <= opLevel)
 						{
-							// Figure out if we were on the left or right side.
-							root->parent->term[root->parent->term[1] == root ? 1 : 0] = newRoot;
+							opLevel = operators[i].density;
+							thisNode->op = &operators[i];
+							thisNode = thisNode->term[1] = new ExpressionNode(thisNode);
+							awaitingTerm = true;
+							break;
 						}
-						root->parent = newRoot;
-						newRoot->term[0] = root;
-						newRoot->term[1] = new ExpressionNode(newRoot);
-						newRoot->op = &operators[i];
-						ParseExpression(sc, out, newRoot->term[1], operators[i].density);
-						root = newRoot;
+						else
+						{
+							// We need to relink our tree to fit the new node.
+							ExpressionNode *newRoot = new ExpressionNode(root->parent);
+							if(root->parent != NULL)
+							{
+								// Figure out if we were on the left or right side.
+								root->parent->term[root->parent->term[1] == root ? 1 : 0] = newRoot;
+							}
+							root->parent = newRoot;
+							newRoot->term[0] = root;
+							newRoot->term[1] = new ExpressionNode(newRoot);
+							newRoot->op = &operators[i];
+							ParseExpression(sc, out, newRoot->term[1], operators[i].density);
+							root = newRoot;
+						}
 					}
 				}
 			}
