@@ -32,20 +32,24 @@
 
 enum
 {
-	TK_Identifier,	// Ex: SomeIdentifier
-	TK_StringConst,	// Ex: "Some String"
-	TK_IntConst,	// Ex: 27
-	TK_FloatConst,	// Ex: 1.5
-	TK_BoolConst,	// Ex: true
-	TK_AndAnd,		// &&
-	TK_OrOr,		// ||
-	TK_EqEq,		// ==
-	TK_NotEq,		// !=
-	TK_GtrEq,		// >=
-	TK_LessEq,		// <=
-	TK_ShiftLeft,	// <<
-	TK_ShiftRight,	// >>
-	TK_MacroConcat,	// ##
+	TK_Identifier,		// Ex: SomeIdentifier
+	TK_StringConst,		// Ex: "Some String"
+	TK_IntConst,		// Ex: 27
+	TK_FloatConst,		// Ex: 1.5
+	TK_BoolConst,		// Ex: true
+	TK_AndAnd,			// &&
+	TK_OrOr,			// ||
+	TK_EqEq,			// ==
+	TK_NotEq,			// !=
+	TK_GtrEq,			// >=
+	TK_LessEq,			// <=
+	TK_ShiftLeft,		// <<
+	TK_ShiftRight,		// >>
+	TK_Increment,		// ++
+	TK_Decrement,		// --
+	TK_PointerMember,	// ->
+	TK_ScopeResolution,	// ::
+	TK_MacroConcat,		// ##
 
 	TK_NumSpecialTokens,
 

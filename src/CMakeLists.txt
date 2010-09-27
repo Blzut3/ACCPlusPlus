@@ -1,5 +1,7 @@
 add_executable(acc++
 	assembler.cpp
+	compiler.cpp
+	expression.cpp
 	main.cpp
 	preprocessor.cpp
 	scanner.cpp

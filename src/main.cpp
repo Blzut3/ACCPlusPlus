@@ -34,6 +34,7 @@
 #include <cstring>
 
 #include "assembler.h"
+#include "compiler.h"
 #include "main.h"
 #include "preprocessor.h"
 
@@ -141,8 +142,7 @@ int main(int argc, char* argv[])
 	}
 
 	bool preprocess = true;
-	// NOTE: Set this to true once the compiler is ready.
-	bool compile = false;// true;
+	bool compile = true;
 	bool assemble = true;
 
 	includeDirs.push_back(".");
@@ -308,6 +308,12 @@ int main(int argc, char* argv[])
 				Print(ML_NOTICE, "Importing library \"%s\".", imports[i].c_str());
 			delete[] imports;
 		}
+	}
+
+	if(compile)
+	{
+		Compiler compiler;
+		outBuffer = compiler.Compile(outBuffer);
 	}
 
 	if(assemble)

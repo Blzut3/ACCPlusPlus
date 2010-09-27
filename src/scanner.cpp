@@ -49,7 +49,12 @@ static const char* const TokenNames[TK_NumSpecialTokens] =
 	"Greater Than or Equals"
 	"Less Than or Equals",
 	"Left Shift",
-	"Right Shift"
+	"Right Shift",
+	"Increment",
+	"Decrement",
+	"Pointer Member",
+	"Scope Resolution",
+	"Macro Concatenation"
 };
 
 Scanner::Scanner(const char* data, int length) : line(1), lineStart(0), logicalPosition(0), tokenLine(1), tokenLinePosition(0), scanPos(0), needNext(true)
@@ -337,6 +342,17 @@ bool Scanner::GetNextToken(bool expandState)
 				nextState.token = TK_ShiftRight;
 			else if(cur == '#' && next == '#')
 				nextState.token = TK_MacroConcat;
+			else if(cur == ':' && next == ':')
+				nextState.token = TK_ScopeResolution;
+			else if(cur == '+' && next == '+')
+				nextState.token = TK_Increment;
+			else if(cur == '-')
+			{
+				if(next == '-')
+					nextState.token = TK_Decrement;
+				else if(next == '>')
+					nextState.token = TK_PointerMember;
+			}
 			else if(next == '=')
 			{
 				switch(cur)
