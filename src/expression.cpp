@@ -44,15 +44,15 @@ static const struct ExpressionOperator
 } operators[] =
 {
 	// List should start with a NOP and end with a NOP.
-	{ '\0', 0, "nop" },
+	{ '\0', 0, "", 0 },
 
 //	{ TK_Increment,		2,	"",					1 },
 //	{ TK_Decrement,		2,	"",					1 },
-	{ '+',				3,	"nop",				1 },
+	{ '+',				3,	"",					1 },
 	{ '-',				3,	"unaryminus",		1 },
 	{ '!',				3,	"negatelogical",	1 },
-//	{ '~',				3,	"",					1 },
-#define BINARYOPSTART 4
+	{ '~',				3,	"negatebinary",		1 },
+#define BINARYOPSTART 5
 	{ '*',				5,	"multiply",			2 },
 	{ '/',				5,	"divide",			2 },
 	{ '%',				5,	"modulus",			2 },
@@ -73,7 +73,7 @@ static const struct ExpressionOperator
 	{ TK_OrOr,			14,	"orlogical",		2 },
 	{ '?',				15,	"ifnotgoto",		3 }, // Special handling
 
-	{ '\0', 255, "nop" }
+	{ '\0', 255, "", 0 }
 };
 
 ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent)
@@ -96,33 +96,41 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	if(writeEndLabel)
 		endLabel = GetJumpPoint();
 
+	// [BL] Debug code to give a visual dump of the tree.
+	/*int level = 1;
+	for(const ExpressionNode *tmp=this;tmp->parent != NULL;tmp = tmp->parent, level++);
+	cout << string(level, '\t') << op->instruction << "\n";*/
+
 	// Check if we have a value or term to push (left)
 	if(term[0] == NULL)
 		out << "pushnumber " << value << "\n";
 	else
 		term[0]->DumpExpression(out, endLabel);
 
-	if(op->operands == 3) // Ternary
+	if(op->operands > 1)
 	{
-		string elsePoint = GetJumpPoint();
-		string endPoint = writeEndLabel ? endLabel : GetJumpPoint();
+		if(op->operands == 3) // Ternary
+		{
+			string elsePoint = GetJumpPoint();
+			string endPoint = writeEndLabel ? endLabel : GetJumpPoint();
 
-		out << op->instruction << " " << elsePoint << "\n";
+			out << op->instruction << " " << elsePoint << "\n";
+			if(term[1] != NULL)
+				term[1]->DumpExpression(out, endLabel);
+			out << "goto " << endPoint << "\n" << elsePoint << ":\n";
+			if(term[2] != NULL)
+				term[2]->DumpExpression(out, endLabel);
+			out << endPoint << ":\n";
+			return;
+		}
+
+		// right term
 		if(term[1] != NULL)
 			term[1]->DumpExpression(out, endLabel);
-		out << "goto " << endPoint << "\n" << elsePoint << ":\n";
-		if(term[2] != NULL)
-			term[2]->DumpExpression(out, endLabel);
-		out << endPoint << ":\n";
-		return;
 	}
 
-	// right term
-	if(term[1] != NULL)
-		term[1]->DumpExpression(out, endLabel);
-
 	// Print the instruction
-	if(op->token != '\0')
+	if(op->token != '\0' && op->instruction[0] != '\0')
 		out << op->instruction << "\n";
 
 	if(writeEndLabel)
@@ -150,6 +158,25 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 	{
 		if(awaitingTerm)
 		{
+			// Check for unary operators
+			bool foundUnary = false;
+			// We can check the density here since the only lower operators are
+			// increment/decrement which I would think should always come before a variable so...
+			for(unsigned char i = 1;operators[i].operands == 1 && operators[i].density <= opLevel;i++)
+			{
+				if(sc.CheckToken(operators[i].token))
+				{
+					foundUnary = true;
+					thisNode->term[0] = new ExpressionNode(thisNode);
+					thisNode->term[0]->op = &operators[i];
+					ParseExpression(sc, out, thisNode->term[0], operators[i].density);
+					awaitingTerm = false;
+					break;
+				}
+			}
+			if(foundUnary)
+				continue;
+
 			// Remember parenthesis are just normal terms.  So recurse.
 			if(sc.CheckToken('('))
 			{
@@ -190,7 +217,6 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 							thisNode->op = &operators[i];
 							thisNode = thisNode->term[1] = new ExpressionNode(thisNode);
 							awaitingTerm = true;
-							break;
 						}
 						else
 						{
@@ -208,6 +234,7 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 							ParseExpression(sc, out, newRoot->term[1], operators[i].density);
 							root = newRoot;
 						}
+						break;
 					}
 				}
 			}
