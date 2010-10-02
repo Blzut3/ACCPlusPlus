@@ -38,7 +38,9 @@ enum ByteCodeFormat
 enum Language
 {
 	LANG_ACSPP,
-	LANG_ACS
+	LANG_ACS,
+	LANG_ASM,
+	LANG_PREPROCESSOR
 };
 
 enum MessageLevel

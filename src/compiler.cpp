@@ -29,9 +29,14 @@
 #include "expression.h"
 #include "scanner.h"
 
+#include <cstdio>
 #include <sstream>
 
 using namespace std;
+
+Compiler::Compiler() : out(ios_base::out)
+{
+}
 
 std::string Compiler::Compile(const string &in)
 {
@@ -41,11 +46,79 @@ std::string Compiler::Compile(const string &in)
 
 std::string Compiler::Compile(Scanner &sc)
 {
-	stringstream out(ios_base::out);
+	// Clear
+	out.str("");
 
-	ExpressionNode *node = ExpressionNode::ParseExpression(sc, out);
-	node->DumpExpression(out);
-	delete node;
+	while(sc.TokensLeft())
+	{
+		if(sc.CheckToken(TK_Identifier))
+		{
+			if(sc.str.compare("asm") == 0)
+			{
+				sc.MustGetToken('{');
+				unsigned int blockStart = sc.GetScanPos();
+				unsigned int blockEnd;
+				unsigned int levelCounter = 0;
+				do
+				{
+					blockEnd = sc.GetScanPos();
+					sc.GetNextToken();
+					if(sc.token == '}')
+					{
+						if(levelCounter == 0)
+						{
+							out << string(sc.GetData()+blockStart, blockEnd-blockStart) << "\n";
+							break;
+						}
+						levelCounter--;
+					}
+					else if(sc.token == '{')
+						levelCounter++;
+				}
+				while(sc.TokensLeft());
+			}
+		}
+		else
+		{
+			ExpressionNode *node = ExpressionNode::ParseExpression(*this, sc, out);
+			node->DumpExpression(out);
+			delete node;
+		}
+	}
+	
+
+	DumpStringTable();
 
 	return out.str();
+}
+
+void Compiler::DumpStringTable()
+{
+	if(stringTable.size() > 0)
+	{
+		out << "section strings\n";
+		map<string, string>::const_iterator iter = stringTable.begin();
+		while(iter != stringTable.end())
+		{
+			out << "\t" << iter->second << ": \"" << iter->first << "\"";
+			iter++;
+			if(iter != stringTable.end())
+				out << ",";
+			out << "\n";
+		}
+	}
+}
+
+std::string Compiler::GetString(const std::string &lookup)
+{
+	map<string, string>::const_iterator item = stringTable.find(lookup);
+	if(item == stringTable.end())
+	{
+		char label[13];
+		sprintf(label, "Str%09X", static_cast<unsigned int>(stringTable.size()));
+
+		stringTable.insert(pair<string, string>(lookup, label));
+		return label;
+	}
+	return item->second;
 }

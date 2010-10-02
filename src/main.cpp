@@ -209,6 +209,11 @@ int main(int argc, char* argv[])
 						g_language = LANG_ACS;
 					else if(strcmp(argv[i], "acs++") == 0)
 						g_language = LANG_ACSPP;
+					else if(strcmp(argv[i], "asm") == 0)
+					{
+						g_language = LANG_ASM;
+						compile = false;
+					}
 					else
 						Print(ML_ERROR, "Unknown language \"%s\".", argv[i]);
 			}
@@ -251,6 +256,7 @@ int main(int argc, char* argv[])
 					"  -x <lang>         Change the language, valid values are:\n"
 					"        acs\n"
 					"        acs++\n"
+					"        asm\n"
 					"  --encryptstrings  Encrypts the strings in the string table.\n"
 					"\n"
 					"Writen by Braden \"Blzut3\" Obrzut\n"
@@ -281,8 +287,12 @@ int main(int argc, char* argv[])
 		outFile = deleteFile;
 	}
 
+	// If compilation is disabled, we basically just asked for ASM
+	if(!compile && assemble)
+		g_language = LANG_ASM;
+
 	preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
-	if(compile)
+	if(g_language != LANG_ASM)
 		preprocessor.AddDefine(DefineConstant(g_language == LANG_ACSPP ? "LANG_ACSPP" : "LANG_ACS", "1", 0, NULL));
 	else
 		preprocessor.AddDefine(DefineConstant("LANG_ASM", "1", 0, NULL));

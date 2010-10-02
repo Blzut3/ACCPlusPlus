@@ -69,20 +69,22 @@ class Scanner
 		Scanner(const char* data, int length=-1);
 		~Scanner();
 
-		void		CheckForMeta();
-		void		CheckForWhitespace();
-		bool		CheckToken(char token);
-		void		ExpandState();
-		int			GetLine() const { return tokenLine; }
-		int			GetLinePos() const { return tokenLinePosition; }
-		int			GetPos() const { return logicalPosition; }
-		bool		GetNextString();
-		bool		GetNextToken(bool expandState=true);
-		void		MustGetToken(char token);
-		void		ScriptMessage(MessageLevel level, const char* error, ...) const;
-		void		SetScriptIdentifier(const std::string &ident) { scriptIdentifier = ident; }
-		int			SkipLine();
-		bool		TokensLeft() const;
+		void			CheckForMeta();
+		void			CheckForWhitespace();
+		bool			CheckToken(char token);
+		void			ExpandState();
+		const char*		GetData() const { return data; }
+		int				GetLine() const { return tokenLine; }
+		int				GetLinePos() const { return tokenLinePosition; }
+		int				GetPos() const { return logicalPosition; }
+		unsigned int	GetScanPos() const { return scanPos; }
+		bool			GetNextString();
+		bool			GetNextToken(bool expandState=true);
+		void			MustGetToken(char token);
+		void			ScriptMessage(MessageLevel level, const char* error, ...) const;
+		void			SetScriptIdentifier(const std::string &ident) { scriptIdentifier = ident; }
+		int				SkipLine();
+		bool			TokensLeft() const;
 
 		static const std::string	&Escape(std::string &str);
 		static const std::string	Escape(const char *str);

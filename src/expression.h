@@ -30,6 +30,7 @@
 
 #include <sstream>
 
+class Compiler;
 struct ExpressionOperator;
 class Scanner;
 
@@ -40,14 +41,23 @@ class ExpressionNode
 
 		void	DumpExpression(std::stringstream &out, std::string endLabel=std::string()) const;
 
-		static ExpressionNode	*ParseExpression(Scanner &sc, std::stringstream &out, ExpressionNode *root=NULL, unsigned char opLevel=255);
+		static ExpressionNode	*ParseExpression(Compiler &compiler, Scanner &sc, std::stringstream &out, ExpressionNode *root=NULL, unsigned char opLevel=255);
 	protected:
+		enum ValueType
+		{
+			CONSTANT,	// Resolved at compile time
+			IDENTIFIER	// Resolved at assembly time
+		};
+
 		ExpressionNode(ExpressionNode *parent=NULL);
 
 		const ExpressionOperator	*op;
 		ExpressionNode				*term[3];
 		ExpressionNode				*parent;
+
+		ValueType					type;
 		int							value;
+		std::string					identifier;
 
 		static unsigned int		nextJumpPoint;
 		static std::string		GetJumpPoint();

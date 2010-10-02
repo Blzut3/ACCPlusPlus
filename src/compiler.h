@@ -29,6 +29,8 @@
 #define __COMPILER_H__
 
 #include <string>
+#include <sstream>
+#include <map>
 
 class Scanner;
 
@@ -37,8 +39,22 @@ class ExpressionNode;
 class Compiler
 {
 	public:
+		Compiler();
+
 		std::string	Compile(const std::string &in);
 		std::string	Compile(Scanner &sc);
+
+		/**
+		 * Returns an assembler tag for the given string.  Creates one if it's
+		 * not already in the table.
+		 */
+		std::string	GetString(const std::string &lookup);
+	protected:
+		void	DumpStringTable();
+
+		std::stringstream	out;
+
+		std::map<std::string, std::string>	stringTable;
 };
 
 #endif /* __COMPILER_H__ */

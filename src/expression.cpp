@@ -25,6 +25,7 @@
 ** THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include "compiler.h"
 #include "expression.h"
 #include "scanner.h"
 
@@ -76,7 +77,7 @@ static const struct ExpressionOperator
 	{ '\0', 255, "", 0 }
 };
 
-ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent)
+ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent), type(CONSTANT)
 {
 	term[0] = term[1] = term[2] = NULL;
 }
@@ -103,7 +104,12 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 
 	// Check if we have a value or term to push (left)
 	if(term[0] == NULL)
-		out << "pushnumber " << value << "\n";
+	{
+		if(type == CONSTANT)
+			out << "pushnumber " << value << "\n";
+		else
+			out << "pushnumber " << identifier << "\n";
+	}
 	else
 		term[0]->DumpExpression(out, endLabel);
 
@@ -144,7 +150,7 @@ string ExpressionNode::GetJumpPoint()
 	return pointName;
 }
 
-ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, ExpressionNode *root, unsigned char opLevel)
+ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc, stringstream &out, ExpressionNode *root, unsigned char opLevel)
 {
 	// We can't back out of our level in this recursion
 	unsigned char initialLevel = opLevel;
@@ -169,7 +175,7 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 					foundUnary = true;
 					thisNode->term[0] = new ExpressionNode(thisNode);
 					thisNode->term[0]->op = &operators[i];
-					ParseExpression(sc, out, thisNode->term[0], operators[i].density);
+					ParseExpression(compiler, sc, out, thisNode->term[0], operators[i].density);
 					awaitingTerm = false;
 					break;
 				}
@@ -181,15 +187,18 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 			if(sc.CheckToken('('))
 			{
 				thisNode->term[0] = new ExpressionNode(thisNode);
-				ParseExpression(sc, out, thisNode->term[0]);
+				ParseExpression(compiler, sc, out, thisNode->term[0]);
 				sc.MustGetToken(')');
 			}
 			else if(sc.CheckToken(TK_IntConst))
 				thisNode->value = sc.number;
 			else if(sc.CheckToken(TK_FloatConst))
 				thisNode->value = static_cast<int>(sc.decimal*65536);
-			else if(sc.CheckToken(TK_StringConst)) // TODO: String table lookups.
-				thisNode->value = 0;
+			else if(sc.CheckToken(TK_StringConst))
+			{
+				thisNode->type = IDENTIFIER;
+				thisNode->identifier = compiler.GetString(sc.str);
+			}
 			else
 				sc.ScriptMessage(Scanner::ERROR, "Expected expression term.");
 			awaitingTerm = false;
@@ -231,7 +240,7 @@ ExpressionNode *ExpressionNode::ParseExpression(Scanner &sc, stringstream &out, 
 							newRoot->term[0] = root;
 							newRoot->term[1] = new ExpressionNode(newRoot);
 							newRoot->op = &operators[i];
-							ParseExpression(sc, out, newRoot->term[1], operators[i].density);
+							ParseExpression(compiler, sc, out, newRoot->term[1], operators[i].density);
 							root = newRoot;
 						}
 						break;
