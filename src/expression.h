@@ -33,6 +33,7 @@
 class Compiler;
 struct ExpressionOperator;
 class Scanner;
+class Type;
 
 class ExpressionNode
 {
@@ -56,6 +57,7 @@ class ExpressionNode
 		ExpressionNode				*parent;
 
 		ValueType					type;
+		const Type					*classType;
 		int							value;
 		std::string					identifier;
 

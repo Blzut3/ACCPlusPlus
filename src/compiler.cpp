@@ -28,6 +28,7 @@
 #include "compiler.h"
 #include "expression.h"
 #include "scanner.h"
+#include "type.h"
 
 #include <cstdio>
 #include <sstream>
@@ -36,6 +37,12 @@ using namespace std;
 
 Compiler::Compiler() : out(ios_base::out)
 {
+	types = new TypeHierarchy();
+}
+
+Compiler::~Compiler()
+{
+	delete types;
 }
 
 std::string Compiler::Compile(const string &in)

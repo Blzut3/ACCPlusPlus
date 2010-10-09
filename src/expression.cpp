@@ -28,6 +28,7 @@
 #include "compiler.h"
 #include "expression.h"
 #include "scanner.h"
+#include "type.h"
 
 #include <cstdio>
 #include <sstream>
@@ -191,12 +192,19 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 				sc.MustGetToken(')');
 			}
 			else if(sc.CheckToken(TK_IntConst))
+			{
+				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::INT);
 				thisNode->value = sc.number;
+			}
 			else if(sc.CheckToken(TK_FloatConst))
+			{
+				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::FIXED);
 				thisNode->value = static_cast<int>(sc.decimal*65536);
+			}
 			else if(sc.CheckToken(TK_StringConst))
 			{
 				thisNode->type = IDENTIFIER;
+				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::STRING);
 				thisNode->identifier = compiler.GetString(sc.str);
 			}
 			else

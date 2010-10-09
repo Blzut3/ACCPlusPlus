@@ -35,11 +35,13 @@
 class Scanner;
 
 class ExpressionNode;
+class TypeHierarchy;
 
 class Compiler
 {
 	public:
 		Compiler();
+		~Compiler();
 
 		std::string	Compile(const std::string &in);
 		std::string	Compile(Scanner &sc);
@@ -48,13 +50,15 @@ class Compiler
 		 * Returns an assembler tag for the given string.  Creates one if it's
 		 * not already in the table.
 		 */
-		std::string	GetString(const std::string &lookup);
+		std::string			GetString(const std::string &lookup);
+		const TypeHierarchy	&GetTypes() { return *types; }
 	protected:
 		void	DumpStringTable();
 
 		std::stringstream	out;
 
 		std::map<std::string, std::string>	stringTable;
+		TypeHierarchy						*types;
 };
 
 #endif /* __COMPILER_H__ */
