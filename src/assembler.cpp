@@ -493,65 +493,71 @@ std::string Assembler::Assemble(Scanner &sc)
 	else
 	{
 		// Write the Scripts Directory
-		unsigned int numScriptsWithVarCount = 0;
-		unsigned int numScriptsWithFlags = 0;
 		char chunkHeader[8] = {'S','P','T','R',0,0,0,0};
-		WriteLittleLong(chunkHeader+4, scripts.size()*8);
-		out.write(chunkHeader, 8);
-		for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+		if(scripts.size() > 0)
 		{
-			const Constant *address = ResolveLabel(iter->address);
-			if(address == NULL)
-				sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
-			char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
-			WriteLittleShort(sptr, iter->number);
-			WriteLittleLong(sptr+4, address->Resolve(this));
-			out.write(sptr, 8);
-
-			if(iter->flags != 0)
-				numScriptsWithFlags++;
-			if(iter->varCount != 20)
-				numScriptsWithVarCount++;
-		}
-
-		if(numScriptsWithFlags > 0)
-		{
-			memcpy(chunkHeader, "SFLG", 4);
-			WriteLittleLong(chunkHeader+4, numScriptsWithFlags*4);
+			unsigned int numScriptsWithVarCount = 0;
+			unsigned int numScriptsWithFlags = 0;
+			WriteLittleLong(chunkHeader+4, scripts.size()*8);
 			out.write(chunkHeader, 8);
 			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
 			{
-				if(iter->flags == 0)
-					continue;
+				const Constant *address = ResolveLabel(iter->address);
+				if(address == NULL)
+					sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
+				char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
+				WriteLittleShort(sptr, iter->number);
+				WriteLittleLong(sptr+4, address->Resolve(this));
+				out.write(sptr, 8);
 
-				char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->flags)};
-				out.write(data, 4);
+				if(iter->flags != 0)
+					numScriptsWithFlags++;
+				if(iter->varCount != 20)
+					numScriptsWithVarCount++;
 			}
-		}
 
-		if(numScriptsWithVarCount > 0)
-		{
-			memcpy(chunkHeader, "SVCT", 4);
-			WriteLittleLong(chunkHeader+4, numScriptsWithVarCount*4);
-			out.write(chunkHeader, 8);
-			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+			if(numScriptsWithFlags > 0)
 			{
-				if(iter->varCount == 20)
-					continue;
+				memcpy(chunkHeader, "SFLG", 4);
+				WriteLittleLong(chunkHeader+4, numScriptsWithFlags*4);
+				out.write(chunkHeader, 8);
+				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+				{
+					if(iter->flags == 0)
+						continue;
 
-				char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->varCount)};
-				out.write(data, 4);
+					char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->flags)};
+					out.write(data, 4);
+				}
+			}
+
+			if(numScriptsWithVarCount > 0)
+			{
+				memcpy(chunkHeader, "SVCT", 4);
+				WriteLittleLong(chunkHeader+4, numScriptsWithVarCount*4);
+				out.write(chunkHeader, 8);
+				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+				{
+					if(iter->varCount == 20)
+						continue;
+
+					char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->varCount)};
+					out.write(data, 4);
+				}
 			}
 		}
 
 		// String table directory
-		unsigned int strPointersSize = 4*stringTable.size();
-		memcpy(chunkHeader, "STRL", 4);
-		if(g_encryptStrings)
-			chunkHeader[3] = 'E';
-		WriteLittleLong(chunkHeader+4, 12+strPointersSize+GetStringTableSize(stringTable, 12+strPointersSize));
-		out.write(chunkHeader, 8);
-		WriteStringTable(out, stringTable, true, g_encryptStrings);
+		if(stringTable.size() > 0)
+		{
+			unsigned int strPointersSize = 4*stringTable.size();
+			memcpy(chunkHeader, "STRL", 4);
+			if(g_encryptStrings)
+				chunkHeader[3] = 'E';
+			WriteLittleLong(chunkHeader+4, 12+strPointersSize+GetStringTableSize(stringTable, 12+strPointersSize));
+			out.write(chunkHeader, 8);
+			WriteStringTable(out, stringTable, true, g_encryptStrings);
+		}
 
 		// Library Imports
 		if(loadImports.size() > 0)
@@ -587,7 +593,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			}
 
 			memcpy(chunkHeader, "FNAM", 4);
-			strPointersSize = 4*functionNames.size();
+			unsigned int strPointersSize = 4*functionNames.size();
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(functionNames, 4+strPointersSize));
 			out.write(chunkHeader, 8);
 			WriteStringTable(out, functionNames);
@@ -770,7 +776,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				mapNameTable.push_back(strObj);
 			}
 
-			strPointersSize = 4*mapNameTable.size();
+			unsigned int strPointersSize = 4*mapNameTable.size();
 			memcpy(chunkHeader, "MEXP", 4);
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(mapNameTable, 4+strPointersSize));
 			out.write(chunkHeader, 8);
