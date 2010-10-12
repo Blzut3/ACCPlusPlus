@@ -1,6 +1,7 @@
 add_executable(acc++
 	assembler.cpp
 	compiler.cpp
+	disassembler.cpp
 	expression.cpp
 	main.cpp
 	preprocessor.cpp

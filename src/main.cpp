@@ -34,6 +34,7 @@
 #include <cstring>
 
 #include "assembler.h"
+#include "disassembler.h"
 #include "compiler.h"
 #include "main.h"
 #include "preprocessor.h"
@@ -62,7 +63,7 @@ void Print(MessageLevel level, const char* error, ...)
 		exit(0);
 }
 
-const char* ReadFile(const char* filename)
+const char* ReadFileWithSize(const char* filename, unsigned int &size)
 {
 	// If the file is "-" read from stdin
 	if(strcmp(filename, "-") == 0)
@@ -96,7 +97,7 @@ const char* ReadFile(const char* filename)
 		return NULL;
 	}
 	in.seekg(0, ios_base::end);
-	int size = in.tellg();
+	size = in.tellg();
 	char* inBuffer = new char[size+1];
 	inBuffer[size] = 0;
 	in.seekg(0, ios_base::beg);
@@ -110,6 +111,12 @@ const char* ReadFile(const char* filename)
 	in.close();
 
 	return inBuffer;
+}
+
+const char* ReadFile(const char* filename)
+{
+	unsigned int size;
+	return ReadFileWithSize(filename, size);
 }
 
 void WriteFile(const char* filename, const char* data, int size)
@@ -151,6 +158,7 @@ int main(int argc, char* argv[])
 
 	const char* inFile = NULL;
 	const char* outFile = NULL;
+	const char* disassembleMnemonics = NULL;
 	char* deleteFile = NULL; // In case we generate a name for outFile, we can delete[] it later.
 	for(int i = 1;i < argc;i++)
 	{
@@ -224,6 +232,15 @@ int main(int argc, char* argv[])
 				g_verbose = true;
 			else if(strcmp(argv[i], "--encryptstrings") == 0)
 				g_encryptStrings = true;
+			else if(strcmp(argv[i], "--disassemble") == 0)
+			{
+				CHECKNEXTARG;
+				g_language = LANG_ASM;
+				compile = false;
+				preprocess = false;
+				assemble = false;
+				disassembleMnemonics = argv[i];
+			}
 			else if(strcmp(argv[i], "--format") == 0)
 			{
 				CHECKNEXTARG;
@@ -240,24 +257,25 @@ int main(int argc, char* argv[])
 			{
 				cout << "Usage: acc++ [options] file...\n"
 					"Options:\n"
-					"  -c                Compile only, do not preprocess.\n"
-					"  -D<const>=<value> Add preprocessor constant.\n"
-					"  -E                Preprocess only, do not compile.\n"
-					"  -S                Do not assemble.\n"
-					"  --format <fmt>    Switches between bytecode formats:\n"
+					"  -c                   Compile only, do not preprocess.\n"
+					"  -D<const>=<value>    Add preprocessor constant.\n"
+					"  -E                   Preprocess only, do not compile.\n"
+					"  -S                   Do not assemble.\n"
+					"  --format <fmt>       Switches between bytecode formats:\n"
 					"        hexen    - \"ACS\\0\"\n"
 					"        zdoomold - \"ACSE\"\n"
 					"        zdoom    - \"ACSe\"\n"
-					"  -h                Enable hexen compatibility.\n"
-					"  -I<dir>           Add include path.\n"
-					"  -i <file>         Use the specified file for input (- for stdin)\n"
-					"  -o <file>         Use the specified file for output (- for stdout)\n"
-					"  -v or --verbose   Enable verbose error messages.\n"
-					"  -x <lang>         Change the language, valid values are:\n"
+					"  -h                   Enable hexen compatibility.\n"
+					"  -I<dir>              Add include path.\n"
+					"  -i <file>            Use the specified file for input (- for stdin)\n"
+					"  -o <file>            Use the specified file for output (- for stdout)\n"
+					"  -v or --verbose      Enable verbose error messages.\n"
+					"  -x <lang>            Change the language, valid values are:\n"
 					"        acs\n"
 					"        acs++\n"
 					"        asm\n"
-					"  --encryptstrings  Encrypts the strings in the string table.\n"
+					"  --encryptstrings     Encrypts the strings in the string table.\n"
+					"  --disassemble <file> Specifies the disassembly mnemonics definition.\n"
 					"\n"
 					"Writen by Braden \"Blzut3\" Obrzut\n"
 					"http://bitowl.com\n";
@@ -287,51 +305,62 @@ int main(int argc, char* argv[])
 		outFile = deleteFile;
 	}
 
-	// If compilation is disabled, we basically just asked for ASM
-	if(!compile && assemble)
-		g_language = LANG_ASM;
-
-	preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
-	if(g_language != LANG_ASM)
-		preprocessor.AddDefine(DefineConstant(g_language == LANG_ACSPP ? "LANG_ACSPP" : "LANG_ACS", "1", 0, NULL));
-	else
-		preprocessor.AddDefine(DefineConstant("LANG_ASM", "1", 0, NULL));
 	string outBuffer;
-	if(preprocess)
-		outBuffer = preprocessor.ProcessCode(inFile);
-	else
+	if(disassembleMnemonics)
 	{
-		const char* tmp = ReadFile(inFile);
-		outBuffer = tmp;
+		Disassembler disassembler(disassembleMnemonics);
+
+		unsigned int dataSize;
+		const char* tmp = ReadFileWithSize(inFile, dataSize);
+		outBuffer = disassembler.Disassemble(tmp, dataSize);
 		delete[] tmp;
 	}
-
-	if(g_verbose)
+	else
 	{
-		if(!preprocessor.GetLibraryName().empty())
-			Print(ML_NOTICE, "Exporting as library \"%s\".", preprocessor.GetLibraryName().c_str());
-		if(preprocessor.GetNumImports() > 0)
+		// If compilation is disabled, we basically just asked for ASM
+		if(!compile && assemble)
+			g_language = LANG_ASM;
+
+		preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
+		if(g_language != LANG_ASM)
+			preprocessor.AddDefine(DefineConstant(g_language == LANG_ACSPP ? "LANG_ACSPP" : "LANG_ACS", "1", 0, NULL));
+		else
+			preprocessor.AddDefine(DefineConstant("LANG_ASM", "1", 0, NULL));
+		if(preprocess)
+			outBuffer = preprocessor.ProcessCode(inFile);
+		else
 		{
-			string* imports = new string[preprocessor.GetNumImports()];
-			preprocessor.GetImports(imports);
-			for(unsigned int i = 0;i < preprocessor.GetNumImports();i++)
-				Print(ML_NOTICE, "Importing library \"%s\".", imports[i].c_str());
-			delete[] imports;
+			const char* tmp = ReadFile(inFile);
+			outBuffer = tmp;
+			delete[] tmp;
+		}
+
+		if(g_verbose)
+		{
+			if(!preprocessor.GetLibraryName().empty())
+				Print(ML_NOTICE, "Exporting as library \"%s\".", preprocessor.GetLibraryName().c_str());
+			if(preprocessor.GetNumImports() > 0)
+			{
+				string* imports = new string[preprocessor.GetNumImports()];
+				preprocessor.GetImports(imports);
+				for(unsigned int i = 0;i < preprocessor.GetNumImports();i++)
+					Print(ML_NOTICE, "Importing library \"%s\".", imports[i].c_str());
+				delete[] imports;
+			}
+		}
+
+		if(compile)
+		{
+			Compiler compiler;
+			outBuffer = compiler.Compile(outBuffer);
+		}
+
+		if(assemble)
+		{
+			Assembler assembler;
+			outBuffer = assembler.Assemble(outBuffer);
 		}
 	}
-
-	if(compile)
-	{
-		Compiler compiler;
-		outBuffer = compiler.Compile(outBuffer);
-	}
-
-	if(assemble)
-	{
-		Assembler assembler;
-		outBuffer = assembler.Assemble(outBuffer);
-	}
-
 	WriteFile(outFile, outBuffer.c_str(), outBuffer.length());
 
 	if(deleteFile != NULL)
