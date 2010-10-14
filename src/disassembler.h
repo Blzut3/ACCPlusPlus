@@ -31,6 +31,8 @@
 #include <map>
 #include <string>
 
+#include "main.h"
+
 class Disassembler
 {
 	public:
@@ -48,6 +50,7 @@ class Disassembler
 		typedef std::map<unsigned int, Instruction> MnemonicMap;
 
 		bool	FindInstruction(unsigned int code, Instruction &instr) const;
+		bool	ParseHeader(ByteCodeFormat &fmt, const char* &chunks) const;
 
 		MnemonicMap	mnemonicMap;
 

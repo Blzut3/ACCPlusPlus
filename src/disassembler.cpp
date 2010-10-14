@@ -125,38 +125,9 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 
 	// Detect format.
 	ByteCodeFormat format = FORMAT_HEXEN;
-	const char* chunks = data + ReadLittleLong(data+4);
-	switch(ReadLittleLong(data))
-	{
-		case ChunkID('A','C','S',0):
-			break;
-		case ChunkID('A','C','S','E'):
-			format = FORMAT_ZDOOMOLD;
-			break;
-		case ChunkID('A','C','S','e'):
-			format = FORMAT_ZDOOM;
-			break;
-		default:
-			return string();
-	}
-	if(format == FORMAT_HEXEN)
-	{
-		switch(ReadLittleLong(chunks-4))
-		{
-			case ChunkID('A','C','S','E'):
-				format = FORMAT_ZDOOMOLD;
-				chunks = data + ReadLittleLong(data-8);
-				break;
-			case ChunkID('A','C','S','e'):
-				format = FORMAT_ZDOOM;
-				chunks = data + ReadLittleLong(data-8);
-				break;
-			default:
-				break;
-		}
-	}
-	if(g_verbose)
-		Print(ML_NOTICE, "Compiled ACS script detected as: %s\n", format == FORMAT_HEXEN ? "Hexen" : (format == FORMAT_ZDOOMOLD ? "ZDoom Old" : "ZDoom New"));
+	const char* chunks;
+	if(!ParseHeader(format, chunks))
+		return string();
 
 	// Dissassemble the chunks
 	list<ScriptPointer> scripts;
@@ -231,7 +202,9 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 					{
 						thisArg = ReadLittleLong(disasm);
 						disasm += 4;
-						out << thisArg;
+						if(arg != instr.params.begin())
+							out << ",";
+						out << " " << thisArg;
 						if(*arg != '-')
 							break;
 					}
@@ -255,4 +228,39 @@ bool Disassembler::FindInstruction(unsigned int code, Instruction &instr) const
 		return true;
 	}
 	return false;
+}
+
+bool Disassembler::ParseHeader(ByteCodeFormat &fmt, const char* &chunks) const
+{
+	chunks = data + ReadLittleLong(data+4);
+	switch(ReadLittleLong(data))
+	{
+		case ChunkID('A','C','S',0):
+			switch(ReadLittleLong(chunks-4))
+			{
+				case ChunkID('A','C','S','E'):
+					fmt = FORMAT_ZDOOMOLD;
+					chunks = data + ReadLittleLong(data-8);
+					break;
+				case ChunkID('A','C','S','e'):
+					fmt = FORMAT_ZDOOM;
+					chunks = data + ReadLittleLong(data-8);
+					break;
+				default:
+					fmt = FORMAT_HEXEN;
+					break;
+			}
+			break;
+		case ChunkID('A','C','S','E'):
+			fmt = FORMAT_ZDOOMOLD;
+			break;
+		case ChunkID('A','C','S','e'):
+			fmt = FORMAT_ZDOOM;
+			break;
+		default:
+			return false;
+	}
+	if(g_verbose)
+		Print(ML_NOTICE, "Compiled ACS script detected as: %s\n", fmt == FORMAT_HEXEN ? "Hexen" : (fmt == FORMAT_ZDOOMOLD ? "ZDoom Old" : "ZDoom New"));
+	return true;
 }

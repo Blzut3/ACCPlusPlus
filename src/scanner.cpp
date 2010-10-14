@@ -597,7 +597,7 @@ const string &Scanner::Escape(string &str)
 	for(unsigned int i = 0;escapeCharacters[i] != 0;i++)
 	{
 		// += 2 because we'll be inserting 1 character.
-		for(size_t p = 0;p < str.length() && (p = str.find_first_of(escapeCharacters[i], p)) != string::npos;p += 2)
+		for(size_t p = 0;p < str.length() && (p = str.find_first_of(resultCharacters[i], p)) != string::npos;p += 2)
 		{
 			str.insert(p, 1, '\\');
 		}
