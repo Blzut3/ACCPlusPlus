@@ -1,4 +1,4 @@
-add_executable(acc++
+add_executable(accpp
 	assembler.cpp
 	compiler.cpp
 	disassembler.cpp
@@ -9,4 +9,4 @@ add_executable(acc++
 	type.cpp
 )
 
-set_target_properties(acc++ PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIR})
+set_target_properties(accpp PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIR})
