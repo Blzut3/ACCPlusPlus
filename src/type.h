@@ -43,11 +43,12 @@ class Type
 			STRUCTURE
 		};
 
-		unsigned int	GetSize() const { return 1; }
-		bool			IsForwardDeclared() const { return status == FORWARD; }
-		bool			IsKindOf(const Type *other) const;
-		bool			IsPrimitive() const { return status == PRIMITIVE; }
-		void			MakePrimitive();
+		const std::string	&GetName() const { return name; }
+		unsigned int		GetSize() const { return 1; }
+		bool				IsForwardDeclared() const { return status == FORWARD; }
+		bool				IsKindOf(const Type *other) const;
+		bool				IsPrimitive() const { return status == PRIMITIVE; }
+		void				MakePrimitive();
 
 	protected:
 		friend class TypeHierarchy;

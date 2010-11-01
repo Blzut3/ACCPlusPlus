@@ -43,42 +43,43 @@ static const struct ExpressionOperator
 	unsigned char		density;
 	const char* const	instruction;
 	unsigned char		operands;
+	const char* const	function;
 } operators[] =
 {
 	// List should start with a NOP and end with a NOP.
-	{ '\0', 0, "", 0 },
+	{ '\0', 0, "", 0, "" },
 
-//	{ TK_Increment,		2,	"",					1 },
-//	{ TK_Decrement,		2,	"",					1 },
-	{ '+',				3,	"",					1 },
-	{ '-',				3,	"unaryminus",		1 },
-	{ '!',				3,	"negatelogical",	1 },
-	{ '~',				3,	"negatebinary",		1 },
+//	{ TK_Increment,		2,	"",					1,	"operator--" },
+//	{ TK_Decrement,		2,	"",					1,	"operator++" },
+	{ '+',				3,	"",					1,	"operator+" },
+	{ '-',				3,	"unaryminus",		1,	"operator-" },
+	{ '!',				3,	"negatelogical",	1,	"operator!" },
+	{ '~',				3,	"negatebinary",		1,	"operator-" },
 #define BINARYOPSTART 5
-	{ '*',				5,	"multiply",			2 },
-	{ '/',				5,	"divide",			2 },
-	{ '%',				5,	"modulus",			2 },
-	{ '+',				6,	"add",				2 },
-	{ '-',				6,	"subtract",			2 },
-	{ TK_ShiftLeft,		7,	"lshift",			2 },
-	{ TK_ShiftRight,	7,	"rshift",			2 },
-	{ '<',				8,	"lt",				2 },
-	{ TK_LessEq,		8,	"le",				2 },
-	{ '>',				8,	"gt",				2 },
-	{ TK_GtrEq,			8,	"ge",				2 },
-	{ TK_EqEq,			9,	"eq",				2 },
-	{ TK_NotEq,			9,	"ne",				2 },
-	{ '&',				10,	"andbitwise",		2 },
-	{ '^',				11,	"eorbitwise",		2 },
-	{ '|',				12,	"orbitwise",		2 },
-	{ TK_AndAnd,		13,	"andlogical",		2 },
-	{ TK_OrOr,			14,	"orlogical",		2 },
-	{ '?',				15,	"ifnotgoto",		3 }, // Special handling
+	{ '*',				5,	"multiply",			2,	"operator*" },
+	{ '/',				5,	"divide",			2,	"operator/" },
+	{ '%',				5,	"modulus",			2,	"operator%" },
+	{ '+',				6,	"add",				2,	"operator+" },
+	{ '-',				6,	"subtract",			2,	"operator-" },
+	{ TK_ShiftLeft,		7,	"lshift",			2,	"operator<<" },
+	{ TK_ShiftRight,	7,	"rshift",			2,	"operator>>" },
+	{ '<',				8,	"lt",				2,	"operator<" },
+	{ TK_LessEq,		8,	"le",				2,	"operator<=" },
+	{ '>',				8,	"gt",				2,	"operator>" },
+	{ TK_GtrEq,			8,	"ge",				2,	"operator>=" },
+	{ TK_EqEq,			9,	"eq",				2,	"operator==" },
+	{ TK_NotEq,			9,	"ne",				2,	"operator!=" },
+	{ '&',				10,	"andbitwise",		2,	"operator&" },
+	{ '^',				11,	"eorbitwise",		2,	"operator^" },
+	{ '|',				12,	"orbitwise",		2,	"operator|" },
+	{ TK_AndAnd,		13,	"andlogical",		2,	"operator&&" },
+	{ TK_OrOr,			14,	"orlogical",		2,	"operator||" },
+	{ '?',				15,	"ifnotgoto",		3,	"" }, // Special handling
 
-	{ '\0', 255, "", 0 }
+	{ '\0', 255, "", 0, "" }
 };
 
-ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent), type(CONSTANT)
+ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent), type(CONSTANT), classType(NULL)
 {
 	term[0] = term[1] = term[2] = NULL;
 }
@@ -101,7 +102,7 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	// [BL] Debug code to give a visual dump of the tree.
 	/*int level = 1;
 	for(const ExpressionNode *tmp=this;tmp->parent != NULL;tmp = tmp->parent, level++);
-	cout << string(level, '\t') << op->instruction << "\n";*/
+	cout << string(level, '\t') << op->instruction << " (" << (GetType() ? GetType()->GetName() : "") << ")\n";*/
 
 	// Check if we have a value or term to push (left)
 	if(term[0] == NULL)
@@ -113,6 +114,12 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	}
 	else
 		term[0]->DumpExpression(out, endLabel);
+
+	// Short
+	if(op->token == TK_AndAnd)
+		out << "dup\nifnotgoto " << endLabel << "\n";
+	else if(op->token == TK_OrOr)
+		out << "dup\nifgoto " << endLabel << "\n";
 
 	if(op->operands > 1)
 	{
@@ -142,6 +149,13 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 
 	if(writeEndLabel)
 		out << endLabel << ":\n";
+}
+
+const Type *ExpressionNode::GetType() const
+{
+	if(classType == NULL && term[0] != NULL)
+		return term[0]->GetType();
+	return classType;
 }
 
 string ExpressionNode::GetJumpPoint()
@@ -224,7 +238,7 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 			{
 				// Go through the operators list until we either hit the end or an
 				// operator that has too high of a priority (what I'm calling density)
-				for(unsigned char i = BINARYOPSTART;operators[i].token != '\0' && operators[i].density <= initialLevel;i++)
+				for(unsigned char i = BINARYOPSTART;operators[i].token != '\0';i++)
 				{
 					if(sc.CheckToken(operators[i].token))
 					{
