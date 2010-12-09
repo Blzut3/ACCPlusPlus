@@ -31,6 +31,9 @@
 #include <string>
 #include <map>
 
+class Function;
+class FunctionPrototype;
+class TypeRef;
 class TypeHierarchy;
 
 class Type
@@ -43,6 +46,7 @@ class Type
 			STRUCTURE
 		};
 
+		const Function		*LookupFunction(const FunctionPrototype &function) const;
 		const std::string	&GetName() const { return name; }
 		unsigned int		GetSize() const { return 1; }
 		bool				IsForwardDeclared() const { return status == FORWARD; }
@@ -52,6 +56,7 @@ class Type
 
 	protected:
 		friend class TypeHierarchy;
+		typedef std::multimap<std::string, Function> FunctionMap;
 
 		Type(const std::string &name, const Type *parent);
 
@@ -59,6 +64,48 @@ class Type
 
 		TypeStatus	status;
 		std::string	name;
+
+		FunctionMap	functions;
+};
+
+class TypeRef
+{
+	public:
+		TypeRef(const Type *type=NULL) : type(type) {}
+
+		const Type	*GetType() const { return type; }
+		bool		operator==(const TypeRef &other) const { return GetType() == other.GetType(); }
+		bool		operator!=(const TypeRef &other) const { return GetType() != other.GetType(); }
+	protected:
+		const Type	*type;
+};
+
+class FunctionPrototype
+{
+	public:
+		FunctionPrototype(std::string name, unsigned int argc, const TypeRef* argt) : name(name), argc(argc), argt(argt) {}
+
+		unsigned int		GetArgCount() const { return argc; }
+		const TypeRef		&GetArgType(unsigned int i) const { return argt[i]; }
+		const std::string	&GetName() const { return name; }
+		bool				operator==(const FunctionPrototype &other) const;
+	protected:
+		std::string		name;
+		unsigned int	argc;
+		const TypeRef*	argt;
+};
+
+class Function
+{
+	public:
+		Function(const TypeRef &returnType, const FunctionPrototype &function);
+
+		bool			CheckPrototype(const FunctionPrototype &function) const;
+		const TypeRef	&GetReturnType() const { return returnType; }
+
+	protected:
+		TypeRef				returnType;
+		FunctionPrototype	prototype;
 };
 
 class TypeHierarchy
@@ -67,10 +114,10 @@ class TypeHierarchy
 		enum PrimitiveTypes
 		{
 			VOID,
+			STRING,
 			CHAR,
 			INT,
 			FIXED,
-			STRING,
 
 			NUM_TYPES
 		};

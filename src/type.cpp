@@ -26,11 +26,37 @@
 */
 
 #include "type.h"
+#include "main.h"
 
 using namespace std;
 
 Type::Type(const string &name, const Type *parent) : parent(parent), status(FORWARD), name(name)
 {
+}
+
+const Function *Type::LookupFunction(const FunctionPrototype &function) const
+{
+#if 1
+	string argumentProtocol;
+	for(int i = 0;i < function.GetArgCount();++i)
+	{
+		argumentProtocol += function.GetArgType(i).GetType()->GetName();
+		if(i != function.GetArgCount()-1)
+			argumentProtocol += ", ";
+	}
+	Print(ML_NOTICE, "Looking up function %s::%s(%s)", name.c_str(), function.GetName().c_str(), argumentProtocol.c_str());
+#endif
+
+	// Lookup the function.
+	pair<FunctionMap::const_iterator, FunctionMap::const_iterator> range = functions.equal_range(function.GetName());
+	for(FunctionMap::const_iterator iter = range.first;iter != range.second;++iter)
+	{
+		if(iter->second.CheckPrototype(function))
+			return &iter->second;
+	}
+	if(parent != NULL)
+		return parent->LookupFunction(function);
+	return NULL;
 }
 
 bool Type::IsKindOf(const Type *other) const
@@ -51,9 +77,9 @@ void Type::MakePrimitive()
 
 TypeHierarchy::TypeHierarchy()
 {
-	static const char* primitives[NUM_TYPES] = {"void", "char", "int", "fixed", "str"};
+	static const char* primitives[NUM_TYPES] = {"void", "str", "char", "int", "fixed"};
 
-	for(unsigned int i = 0;i < NUM_TYPES;i++)
+	for(unsigned int i = 0;i < NUM_TYPES;++i)
 	{
 		primitiveTypes[i] = CreateType(primitives[i], NULL);
 		primitiveTypes[i]->MakePrimitive();
@@ -81,4 +107,31 @@ const Type *TypeHierarchy::GetType(const string &name) const
 	if(item == types.end())
 		return NULL;
 	return &item->second;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+bool FunctionPrototype::operator==(const FunctionPrototype &other) const
+{
+	if(GetArgCount() != other.GetArgCount())
+		return false;
+
+	for(unsigned int i = 0;i < GetArgCount();++i)
+	{
+		if(other.GetArgType(i).GetType()->IsKindOf(GetArgType(i).GetType()))
+			return false;
+	}
+	return GetName().compare(other.GetName()) == 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+Function::Function(const TypeRef &returnType, const FunctionPrototype &function) :
+	returnType(returnType), prototype(function)
+{
+}
+
+bool Function::CheckPrototype(const FunctionPrototype &function) const
+{
+	return prototype == function;
 }

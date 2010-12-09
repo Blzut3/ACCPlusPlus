@@ -29,8 +29,8 @@
 #include "expression.h"
 #include "scanner.h"
 #include "type.h"
+#include "main.h"
 
-#include <cstdio>
 #include <sstream>
 
 using namespace std;
@@ -95,14 +95,18 @@ ExpressionNode::~ExpressionNode()
 
 void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) const
 {
+	TypeRef argumentTypes[2];
 	bool writeEndLabel = endLabel.empty();
 	if(writeEndLabel)
 		endLabel = GetJumpPoint();
 
 	// [BL] Debug code to give a visual dump of the tree.
-	/*int level = 1;
+#if 0
+	int level = 1;
 	for(const ExpressionNode *tmp=this;tmp->parent != NULL;tmp = tmp->parent, level++);
-	cout << string(level, '\t') << op->instruction << " (" << (GetType() ? GetType()->GetName() : "") << ")\n";*/
+	const Type *tmpType = GetType();
+	Print(ML_NOTICE, "%s%s (%s)", string(level, '\t').c_str(), op->instruction, tmpType ? tmpType->GetName().c_str() : "");
+#endif
 
 	// Check if we have a value or term to push (left)
 	if(term[0] == NULL)
@@ -111,9 +115,13 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 			out << "pushnumber " << value << "\n";
 		else
 			out << "pushnumber " << identifier << "\n";
+		argumentTypes[0] = TypeRef(GetType());
 	}
 	else
+	{
 		term[0]->DumpExpression(out, endLabel);
+		argumentTypes[0] = TypeRef(term[0]->GetType());
+	}
 
 	// Short
 	if(op->token == TK_AndAnd)
@@ -140,12 +148,21 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 
 		// right term
 		if(term[1] != NULL)
+		{
 			term[1]->DumpExpression(out, endLabel);
+			argumentTypes[1] = TypeRef(term[1]->GetType());
+		}
 	}
 
 	// Print the instruction
 	if(op->token != '\0' && op->instruction[0] != '\0')
-		out << op->instruction << "\n";
+	{
+		const Function *function = argumentTypes[0].GetType()->LookupFunction(FunctionPrototype(op->function, op->operands-1, argumentTypes+1));
+		if(!function && argumentTypes[0].GetType()->IsPrimitive() && (op->operands <= 1 || argumentTypes[1].GetType()->IsPrimitive()))
+			out << op->instruction << "\n";
+		else // TODO: Stuff
+			out << "callfunc\n";
+	}
 
 	if(writeEndLabel)
 		out << endLabel << ":\n";
@@ -153,9 +170,20 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 
 const Type *ExpressionNode::GetType() const
 {
+	bool isOp = op->token != '\0';
+	const Function *function = NULL;
+
+	TypeRef argumentTypes[2] = { TypeRef(classType), TypeRef(NULL) };
+	if(isOp && op->operands > 1)
+		argumentTypes[1] = TypeRef(term[1]->GetType());
+
 	if(classType == NULL && term[0] != NULL)
-		return term[0]->GetType();
-	return classType;
+	{
+		argumentTypes[0] = TypeRef(term[0]->GetType());
+	}
+	if(isOp)
+		function = argumentTypes[0].GetType()->LookupFunction(FunctionPrototype(op->function, op->operands-1, argumentTypes+1));
+	return function ? function->GetReturnType().GetType() : argumentTypes[0].GetType();
 }
 
 string ExpressionNode::GetJumpPoint()

@@ -53,7 +53,8 @@ class Compiler
 		std::string			GetString(const std::string &lookup);
 		const TypeHierarchy	&GetTypes() { return *types; }
 	protected:
-		void	DumpStringTable();
+		void		DumpStringTable();
+		std::string	ParseAssemblyBlock(Scanner &sc);
 
 		std::stringstream	out;
 

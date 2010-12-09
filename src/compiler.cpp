@@ -62,27 +62,48 @@ std::string Compiler::Compile(Scanner &sc)
 		{
 			if(sc.str.compare("asm") == 0)
 			{
-				sc.MustGetToken('{');
-				unsigned int blockStart = sc.GetScanPos();
-				unsigned int blockEnd;
-				unsigned int levelCounter = 0;
-				do
+				out << ParseAssemblyBlock(sc);
+			}
+			else if(sc.str.compare("class") == 0)
+			{
+				const Type *parent = NULL;
+				sc.MustGetToken(TK_Identifier);
+				string newClassName(sc.str);
+				if(sc.CheckToken(':'))
 				{
-					blockEnd = sc.GetScanPos();
-					sc.GetNextToken();
-					if(sc.token == '}')
-					{
-						if(levelCounter == 0)
-						{
-							out << string(sc.GetData()+blockStart, blockEnd-blockStart) << "\n";
-							break;
-						}
-						levelCounter--;
-					}
-					else if(sc.token == '{')
-						levelCounter++;
+					sc.MustGetToken(TK_Identifier);
+					parent = types->GetType(sc.str);
+					if(!parent || parent->IsPrimitive() || parent->IsForwardDeclared())
+						sc.ScriptMessage(Scanner::ERROR, "Attempt to extend an incomplete type.");
 				}
-				while(sc.TokensLeft());
+				Type *newType = types->CreateType(newClassName, parent);
+				sc.MustGetToken('{');
+				while(!sc.CheckToken('}'))
+				{
+					bool asmFunction = false;
+
+					sc.MustGetToken(TK_Identifier);
+					if(sc.str.compare("asm") == 0)
+					{
+						asmFunction = true;
+						sc.MustGetToken(TK_Identifier);
+					}
+
+					if(sc.str.compare("public") == 0 || sc.str.compare("protected") == 0 || sc.str.compare("private") == 0)
+					{
+						sc.MustGetToken(TK_Identifier);
+						const Type *retType = types->GetType(sc.str);
+						sc.MustGetToken(TK_Identifier);
+						string functionName(sc.str);
+						sc.MustGetToken('(');
+						while(!sc.CheckToken(')'))
+						{
+						}
+						ParseAssemblyBlock(sc);
+					}
+					else
+						sc.ScriptMessage(Scanner::ERROR, "Expected member visibility (public/protected/private).");
+				}
 			}
 		}
 		else
@@ -128,4 +149,33 @@ std::string Compiler::GetString(const std::string &lookup)
 		return label;
 	}
 	return item->second;
+}
+
+std::string Compiler::ParseAssemblyBlock(Scanner &sc)
+{
+	stringstream out;
+
+	sc.MustGetToken('{');
+	unsigned int blockStart = sc.GetScanPos();
+	unsigned int blockEnd;
+	unsigned int levelCounter = 0;
+	do
+	{
+		blockEnd = sc.GetScanPos();
+		sc.GetNextToken();
+		if(sc.token == '}')
+		{
+			if(levelCounter == 0)
+			{
+				out << string(sc.GetData()+blockStart, blockEnd-blockStart) << "\n";
+				break;
+			}
+			levelCounter--;
+		}
+		else if(sc.token == '{')
+			levelCounter++;
+	}
+	while(sc.TokensLeft());
+
+	return out.str();
 }
