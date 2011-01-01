@@ -29,11 +29,9 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
-#include <string>
 
+#include "scanner_support.h"
 #include "scanner.h"
-
-using namespace std;
 
 static const char* const TokenNames[TK_NumSpecialTokens] =
 {
@@ -105,9 +103,9 @@ void Scanner::CheckForMeta()
 			}
 			if(fileLength > 0 && lineLength > 0)
 			{
-				SetScriptIdentifier(string(data+metaStart, fileLength));
-				string lineNumber(data+metaStart+fileLength+1, lineLength);
-				line = atoi(lineNumber.c_str());
+				SetScriptIdentifier(SCString(data+metaStart, fileLength));
+				SCString lineNumber(data+metaStart+fileLength+1, lineLength);
+				line = atoi(SCString_GetChars(lineNumber));
 				lineStart = scanPos;
 			}
 		}
@@ -268,7 +266,7 @@ bool Scanner::GetNextString()
 	}
 	if(end-start > 0)
 	{
-		string thisString(data+start, end-start);
+		SCString thisString(data+start, end-start);
 		CheckForWhitespace();
 		return true;
 	}
@@ -467,28 +465,28 @@ bool Scanner::GetNextToken(bool expandState)
 
 	if(end-start > 0 || stringFinished)
 	{
-		nextState.str.assign(data+start, end-start);
+		nextState.str = SCString(data+start, end-start);
 		if(nextState.token == TK_FloatConst)
 		{
-			nextState.decimal = atof(nextState.str.c_str());
+			nextState.decimal = atof(SCString_GetChars(nextState.str));
 			nextState.number = static_cast<int> (nextState.decimal);
 			nextState.boolean = (nextState.number != 0);
 		}
 		else if(nextState.token == TK_IntConst)
 		{
-			nextState.number = strtol(nextState.str.c_str(), NULL, integerBase);
+			nextState.number = strtol(SCString_GetChars(nextState.str), NULL, integerBase);
 			nextState.decimal = nextState.number;
 			nextState.boolean = (nextState.number != 0);
 		}
 		else if(nextState.token == TK_Identifier)
 		{
 			// Check for a boolean constant.
-			if(nextState.str.compare("true") == 0)
+			if(SCString_Compare(nextState.str, "true") == 0)
 			{
 				nextState.token = TK_BoolConst;
 				nextState.boolean = true;
 			}
-			else if(nextState.str.compare("false") == 0)
+			else if(SCString_Compare(nextState.str, "false") == 0)
 			{
 				nextState.token = TK_BoolConst;
 				nextState.boolean = false;
@@ -545,8 +543,8 @@ void Scanner::ScriptMessage(MessageLevel level, const char* error, ...) const
 			messageLevel = "Error";
 	}
 
-	char* newMessage = new char[strlen(error) + scriptIdentifier.length() + 25];
-	sprintf(newMessage, "%s:%d:%d:%s: %s\n", scriptIdentifier.c_str(), GetLine(), GetLinePos(), messageLevel, error);
+	char* newMessage = new char[strlen(error) + SCString_Len(scriptIdentifier) + 25];
+	sprintf(newMessage, "%s:%d:%d:%s: %s\n", SCString_GetChars(scriptIdentifier), GetLine(), GetLinePos(), messageLevel, error);
 	va_list list;
 	va_start(list, error);
 	vfprintf(stderr, newMessage, list);
@@ -592,32 +590,33 @@ bool Scanner::TokensLeft() const
 // NOTE: Be sure that '\\' is the first thing in the array otherwise it will re-escape.
 static char escapeCharacters[] = {'\\', '"', 'n', 0};
 static char resultCharacters[] = {'\\', '"', '\n', 0};
-const string &Scanner::Escape(string &str)
+const SCString &Scanner::Escape(SCString &str)
 {
 	for(unsigned int i = 0;escapeCharacters[i] != 0;i++)
 	{
 		// += 2 because we'll be inserting 1 character.
-		for(size_t p = 0;p < str.length() && (p = str.find_first_of(resultCharacters[i], p)) != string::npos;p += 2)
+		for(SCString_Index p = 0;p < SCString_Len(str) && (p = SCString_IndexOf(str, resultCharacters[i], p)) != SCString_NPos(str);p += 2)
 		{
-			str.insert(p, 1, '\\');
+			SCString_InsertChar(str, p, '\\');
 		}
 	}
 	return str;
 }
-const string Scanner::Escape(const char *str)
+const SCString Scanner::Escape(const char *str)
 {
-	string tmp(str);
+	SCString tmp(str);
 	Escape(tmp);
 	return tmp;
 }
-const string &Scanner::Unescape(string &str)
+const SCString &Scanner::Unescape(SCString &str)
 {
 	for(unsigned int i = 0;escapeCharacters[i] != 0;i++)
 	{
-		string sequence = string("\\").append(1, escapeCharacters[i]);
-		for(size_t p = 0;p < str.length() && (p = str.find(sequence, p)) != string::npos;p++)
+		SCString sequence("\\");
+		SCString_AppendChar(sequence, escapeCharacters[i]);
+		for(SCString_Index p = 0;p < SCString_Len(str) && (p = SCString_IndexOfSeq(str, sequence, p)) != SCString_NPos(str);p++)
 		{
-			str.replace(str.find_first_of(sequence, p), 2, 1, resultCharacters[i]);
+			SCString_Unescape(str, SCString_IndexOfSeq(str, sequence, p), resultCharacters[i]);
 		}
 	}
 	return str;

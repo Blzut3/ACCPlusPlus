@@ -31,6 +31,7 @@
 #include "type.h"
 #include "main.h"
 
+#include <cstdio>
 #include <sstream>
 
 using namespace std;

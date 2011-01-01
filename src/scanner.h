@@ -28,7 +28,7 @@
 #ifndef __SCANNER_H__
 #define __SCANNER_H__
 
-#include <string>
+#include "scanner_support.h"
 
 enum
 {
@@ -82,15 +82,15 @@ class Scanner
 		bool			GetNextToken(bool expandState=true);
 		void			MustGetToken(char token);
 		void			ScriptMessage(MessageLevel level, const char* error, ...) const;
-		void			SetScriptIdentifier(const std::string &ident) { scriptIdentifier = ident; }
+		void			SetScriptIdentifier(const SCString &ident) { scriptIdentifier = ident; }
 		int				SkipLine();
 		bool			TokensLeft() const;
 
-		static const std::string	&Escape(std::string &str);
-		static const std::string	Escape(const char *str);
-		static const std::string	&Unescape(std::string &str);
+		static const SCString	&Escape(SCString &str);
+		static const SCString	Escape(const char *str);
+		static const SCString	&Unescape(SCString &str);
 
-		std::string		str;
+		SCString		str;
 		unsigned int	number;
 		double			decimal;
 		bool			boolean;
@@ -102,7 +102,7 @@ class Scanner
 	private:
 		struct ParserState
 		{
-			std::string		str;
+			SCString		str;
 			unsigned int	number;
 			double			decimal;
 			bool			boolean;
@@ -123,7 +123,7 @@ class Scanner
 
 		bool			needNext; // If checkToken returns false this will be false.
 
-		std::string		scriptIdentifier;
+		SCString		scriptIdentifier;
 };
 
 #endif /* __SCANNER_H__ */
