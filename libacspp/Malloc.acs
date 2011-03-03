@@ -2,25 +2,20 @@
 #include "defines.acs"
 #import "blackfire.acs"
 
-//global int 59: pstat []; //first value is the player number, second number is the stat you want to look up.
-int lastsearchedposition = 10; //variable that just tells the engine where it was looking last.
 
-#define VARID 1 //ID number of the variable
-#define VARLOC 2//Location of variable
-#define ISARRAY 3//Declares if the variable is an array or not. Positive integers if it is.
 
-/*script PSTATLOAD OPEN
+/*script heapLOAD OPEN
 {
 	
 }*/
 
 
-function int setpstat (int locid, int arraypoint, int globalchange, int target, int value)
+function int setheap (int locid, int arraypoint, int globalchange, int target, int value)
 {
 	if (!target && !globalchange)
 		target = activatortid();
 	
-	int WAD = findpstat(locid, arraypoint);
+	int WAD = findheap(locid, arraypoint);
 	
 	if (!WAD)
 	{
@@ -33,13 +28,13 @@ function int setpstat (int locid, int arraypoint, int globalchange, int target, 
 		{
 			for(int acounter = 31; acounter >= 0; acounter--)
 			{
-				pstat[MAXPLAYERS * (1000 + acounter) + WAD] = value;
+				heap[MAXPLAYERS * (1000 + acounter) + WAD] = value;
 			}
 			return value;
 		}
 		else
 		{
-			pstat[MAXPLAYERS * target + WAD] = value;
+			heap[MAXPLAYERS * target + WAD] = value;
 			return value;
 		}
 	}
@@ -47,23 +42,23 @@ function int setpstat (int locid, int arraypoint, int globalchange, int target, 
 	return 0;
 }
 
-function int getpstatval(int locid, int arraypoint, int target)
+function int getheapval(int locid, int arraypoint, int target)
 {
 		if (!target)
 		target = activatortid();
 		
-		int WAD = findpstat(locid,arraypoint);
+		int WAD = findheap(locid,arraypoint);
 		
-		return pstat[MAXPLAYERS * target + WAD];
+		return heap[MAXPLAYERS * target + WAD];
 }
 		
-function int findpstat(int locid, int arraypoint)
+function int findheap(int locid, int arraypoint)
 {
 	int found;
 		
-	for (int acounter = pstatloclist[0]; acounter > 0; acounter--)
+	for (int acounter = heaploclist[0]; acounter > 0; acounter--)
 	{
-			if (pstatloclist[10000 * acounter + VARID] == locid)
+			if (heaploclist[10000 * acounter + VARID] == locid)
 			{
 				found = 1;
 				break;
@@ -72,9 +67,9 @@ function int findpstat(int locid, int arraypoint)
 	if (found)
 	{
 		if (arraypoint)
-			return pstatloclist[10000 * acounter + VARLOC] + arraypoint;
+			return heaploclist[10000 * acounter + VARLOC] + arraypoint;
 	
-		return pstatloclist[10000 * acounter + VARLOC];
+		return heaploclist[10000 * acounter + VARLOC];
 	}
 	return 0;
 }
@@ -87,11 +82,11 @@ function void malloc(int heaploc, int arraysize)
 		{
 			for (int bcounter = arraysize; bcounter >= 0; bcounter--)
 			{
-			pstat[MAXPLAYERS * (1000 + acounter) + (heaploc+bcounter)] = -1;
+			heap[MAXPLAYERS * (1000 + acounter) + (heaploc+bcounter)] = -1;
 			}
 		}
 		else
-		pstat[MAXPLAYERS * (1000 + acounter) + heaploc] = -1;
+		heap[MAXPLAYERS * (1000 + acounter) + heaploc] = -1;
 	}
 }
 
@@ -103,78 +98,29 @@ function void malloc(int heaploc, int arraysize)
 	
 }*/
 
+global int 1: heap []; //first value is the player number, second number is the stat you want to look up.
+int lastsearchedposition = 1; //variable that just tells the engine where it was looking last.
 
 
-function int definepstat(int variablename, int arraysize)
+function int malloc(int size)
 {
-	int arraychkfail;
-	int searchcounter = lastsearchedposition;
-	int found;
-	int arrayoffset = MAXPLAYERS * 1000;
-	
-	if (!findpstat(variablename,0))
-	{
-		if (arraysize <= 0)
-			arraysize = 0;
-			
-		pstatloclist[0]++;
-		
-		while (!found)
-		{
-			if(pstat[arrayoffset + (searchcounter)])
-			searchcounter++;
-			
-			if(!pstat[arrayoffset + (searchcounter)])//ADD ERROR CHECK HERE for pre-existing variables.
-			{
-				printbold(s:"Location found for ", i:variablename);
-				if (arraysize)
-				{
-					for (int acounter = arraysize; acounter > 0; acounter--)
-					{
-						if (pstat[arrayoffset + (searchcounter+acounter)])
-							{
-							arraychkfail = acounter;
-							break;
-							}
-					}
-					if (!arraychkfail)
-					{
-						//malloc(searchcounter, arraysize);
-						/*for (int bcounter = arraysize; bcounter >= 0; bcounter--)
-						{
-						 	pstat[arrayoffset + (searchcounter+bcounter)] = -1;
-						}*/
-					pstatloclist[10000 * pstatloclist[0] + VARLOC] = searchcounter;
-					pstatloclist[10000 * pstatloclist[0] + VARID] = variablename;
-					pstatloclist[10000 * pstatloclist[0] + ISARRAY] = arraysize;
-					 lastsearchedposition = (searchcounter + arraysize) + 1;
-						return searchcounter;
-					}
-				}
-				else
-				{
-					//malloc(searchcounter, 0);
-					//pstat[searchcounter] = -1;
-					pstatloclist[10000 * pstatloclist[0] + VARLOC] = searchcounter;
-					pstatloclist[10000 * pstatloclist[0] + VARID] = variablename;
-					lastsearchedposition = searchcounter + 1;
-					printbold(s:"Memory allocated at ", i:searchcounter);
-					return searchcounter;
-				}
-			}
-			
-			if (arraychkfail) //if we know where the check failed, tell it to start from where it failed and move up.
-			{
-				searchcounter+= arraychkfail;
-				arraychkfail = 0;
-			}
-		}
-		
-	}
-	
-		log(s:"Variable already defined in DB ", i:variablename, s:" located at: ", i:findpstat(variablename,0));	
-		
-		return findpstat(variablename,0);
-	
+//the initial array size will be set as the 0 index
+//each time a variable is initialized, it's size is place inside the -1 index 
+//(starting at 0 meaning -1 for the first variable)
+//the malloc function will count forward based upon the index of each of these arrays
+//size+1 == -1 index of the next variable.
+//once an adequate space is found, check the free space specified inside the -1 index
+//against the size necessary for the variable size requested. If it's not available, keep moving forward.
+
+//free space is indicated by the -1 index value being negative. While allocated (or in use) data is 
+//indicated by a positive value inside the -1 index.
+
+//when a suitable position is found, subtract it from the total space available at that location.
+//set the index value to positive
+//move the new left over value to size+1 of the space malloc'd
+//return the location in memory the space now has.
+
+
+
 }
 
