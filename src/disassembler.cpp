@@ -72,6 +72,14 @@ struct ScriptPointer
 		}
 };
 
+// Stores disassembled ranges.
+struct Range
+{
+	public:
+		const char*	start;
+		const char*	end;
+};
+
 // -----------------------------------------------------------------------------
 
 Disassembler::Disassembler(const char* mnemonicsFile)
@@ -176,10 +184,26 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 	}
 
 	// Disassemble the scripts!
+	list<Range> disassembledRanges;
 	for(list<ScriptPointer>::iterator iter = scripts.begin();iter != scripts.end();iter++)
 	{
+		// Check the ranges first!
+		bool disassembled = false;
+		for(list<Range>::const_iterator range = disassembledRanges.begin();range != disassembledRanges.end();range++)
+		{
+			if(range->start <= data+iter->address && range->end >= data+iter->address)
+			{
+				disassembled = true;
+				break;
+			}
+		}
+		if(disassembled)
+			continue;
+
+		Range range;
 		out << "Script" << iter->number << ":\n";
 		const char* disasm = data + iter->address;
+		range.start = disasm;
 		unsigned int opcode = 0;
 		Instruction instr;
 		do
@@ -213,7 +237,10 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 				out << "\n";
 			}
 		}
-		while(opcode != 1); // Terminate should be 1.
+		while(opcode != 1 && disasm < chunks); // Terminate should be 1 and ZDoom doesn't allow code past the footer.
+
+		range.end = disasm;
+		disassembledRanges.push_back(range);
 	}
 
 	return out.str();
