@@ -35,9 +35,11 @@
 
 using namespace std;
 
-Compiler::Compiler() : out(ios_base::out)
+Compiler::Compiler() : out(ios_base::out), currentScope(0)
 {
 	types = new TypeHierarchy();
+	// Test symbol
+	symbolTable.insert(pair<string, Symbol>("someVar", Symbol(1, Symbol::GLOBAL, "someVar", types->GetType(TypeHierarchy::FIXED))));
 }
 
 Compiler::~Compiler()
@@ -48,9 +50,10 @@ Compiler::~Compiler()
 std::string Compiler::Compile(const string &in)
 {
 	Scanner sc(in.c_str());
+
 	return Compile(sc);
 }
-
+#include <iostream>
 std::string Compiler::Compile(Scanner &sc)
 {
 	// Clear
@@ -60,19 +63,19 @@ std::string Compiler::Compile(Scanner &sc)
 	{
 		if(sc.CheckToken(TK_Identifier))
 		{
-			if(sc.str.compare("asm") == 0)
+			if(sc->str.compare("asm") == 0)
 			{
 				out << ParseAssemblyBlock(sc);
 			}
-			else if(sc.str.compare("class") == 0)
+			else if(sc->str.compare("class") == 0)
 			{
 				const Type *parent = NULL;
 				sc.MustGetToken(TK_Identifier);
-				string newClassName(sc.str);
+				string newClassName(sc->str);
 				if(sc.CheckToken(':'))
 				{
 					sc.MustGetToken(TK_Identifier);
-					parent = types->GetType(sc.str);
+					parent = types->GetType(sc->str);
 					if(!parent || parent->IsPrimitive() || parent->IsForwardDeclared())
 						sc.ScriptMessage(Scanner::ERROR, "Attempt to extend an incomplete type.");
 				}
@@ -83,18 +86,18 @@ std::string Compiler::Compile(Scanner &sc)
 					bool asmFunction = false;
 
 					sc.MustGetToken(TK_Identifier);
-					if(sc.str.compare("asm") == 0)
+					if(sc->str.compare("asm") == 0)
 					{
 						asmFunction = true;
 						sc.MustGetToken(TK_Identifier);
 					}
 
-					if(sc.str.compare("public") == 0 || sc.str.compare("protected") == 0 || sc.str.compare("private") == 0)
+					if(sc->str.compare("public") == 0 || sc->str.compare("protected") == 0 || sc->str.compare("private") == 0)
 					{
 						sc.MustGetToken(TK_Identifier);
-						const Type *retType = types->GetType(sc.str);
+						const Type *retType = types->GetType(sc->str);
 						sc.MustGetToken(TK_Identifier);
-						string functionName(sc.str);
+						string functionName(sc->str);
 						sc.MustGetToken('(');
 						while(!sc.CheckToken(')'))
 						{
@@ -104,6 +107,13 @@ std::string Compiler::Compile(Scanner &sc)
 					else
 						sc.ScriptMessage(Scanner::ERROR, "Expected member visibility (public/protected/private).");
 				}
+			}
+			else
+			{
+				sc.Rewind();
+				ExpressionNode *node = ExpressionNode::ParseExpression(*this, sc, out);
+				node->DumpExpression(out);
+				delete node;
 			}
 		}
 		else
@@ -151,6 +161,14 @@ std::string Compiler::GetString(const std::string &lookup)
 	return item->second;
 }
 
+Symbol *Compiler::FindSymbol(const string &name)
+{
+	map<string, Symbol>::iterator iter = symbolTable.find(name);
+	if(iter != symbolTable.end())
+		return &iter->second;
+	return NULL;
+}
+
 std::string Compiler::ParseAssemblyBlock(Scanner &sc)
 {
 	stringstream out;
@@ -163,7 +181,7 @@ std::string Compiler::ParseAssemblyBlock(Scanner &sc)
 	{
 		blockEnd = sc.GetScanPos();
 		sc.GetNextToken();
-		if(sc.token == '}')
+		if(sc->token == '}')
 		{
 			if(levelCounter == 0)
 			{
@@ -172,10 +190,26 @@ std::string Compiler::ParseAssemblyBlock(Scanner &sc)
 			}
 			levelCounter--;
 		}
-		else if(sc.token == '{')
+		else if(sc->token == '{')
 			levelCounter++;
 	}
 	while(sc.TokensLeft());
 
 	return out.str();
+}
+
+void Compiler::PopScope()
+{
+	map<string, Symbol>::iterator item;
+	for(item = symbolTable.begin();item != symbolTable.end();++item)
+	{
+		if(item->second.GetLocal() == currentScope)
+			symbolTable.erase(item);
+	}
+	--currentScope;
+}
+
+void Compiler::PushScope()
+{
+	++currentScope;
 }

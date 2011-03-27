@@ -45,39 +45,51 @@ static const struct ExpressionOperator
 	const char* const	instruction;
 	unsigned char		operands;
 	const char* const	function;
+	bool				reqSymbol; // Operate only on variables.
 } operators[] =
 {
 	// List should start with a NOP and end with a NOP.
-	{ '\0', 0, "", 0, "" },
+	{ '\0', 0, "", 0, "", false },
 
-//	{ TK_Increment,		2,	"",					1,	"operator--" },
-//	{ TK_Decrement,		2,	"",					1,	"operator++" },
-	{ '+',				3,	"",					1,	"operator+" },
-	{ '-',				3,	"unaryminus",		1,	"operator-" },
-	{ '!',				3,	"negatelogical",	1,	"operator!" },
-	{ '~',				3,	"negatebinary",		1,	"operator-" },
-#define BINARYOPSTART 5
-	{ '*',				5,	"multiply",			2,	"operator*" },
-	{ '/',				5,	"divide",			2,	"operator/" },
-	{ '%',				5,	"modulus",			2,	"operator%" },
-	{ '+',				6,	"add",				2,	"operator+" },
-	{ '-',				6,	"subtract",			2,	"operator-" },
-	{ TK_ShiftLeft,		7,	"lshift",			2,	"operator<<" },
-	{ TK_ShiftRight,	7,	"rshift",			2,	"operator>>" },
-	{ '<',				8,	"lt",				2,	"operator<" },
-	{ TK_LessEq,		8,	"le",				2,	"operator<=" },
-	{ '>',				8,	"gt",				2,	"operator>" },
-	{ TK_GtrEq,			8,	"ge",				2,	"operator>=" },
-	{ TK_EqEq,			9,	"eq",				2,	"operator==" },
-	{ TK_NotEq,			9,	"ne",				2,	"operator!=" },
-	{ '&',				10,	"andbitwise",		2,	"operator&" },
-	{ '^',				11,	"eorbitwise",		2,	"operator^" },
-	{ '|',				12,	"orbitwise",		2,	"operator|" },
-	{ TK_AndAnd,		13,	"andlogical",		2,	"operator&&" },
-	{ TK_OrOr,			14,	"orlogical",		2,	"operator||" },
-	{ '?',				15,	"ifnotgoto",		3,	"" }, // Special handling
+	{ TK_Increment,		2,	"",					1,	"operator--",	true },
+	{ TK_Decrement,		2,	"",					1,	"operator++",	true },
+	{ '+',				3,	"",					1,	"operator+",	false },
+	{ '-',				3,	"unaryminus",		1,	"operator-",	false },
+	{ '!',				3,	"negatelogical",	1,	"operator!",	false },
+	{ '~',				3,	"negatebinary",		1,	"operator-",	false },
+#define BINARYOPSTART 7
+	{ '*',				5,	"multiply",			2,	"operator*",	false },
+	{ '/',				5,	"divide",			2,	"operator/",	false },
+	{ '%',				5,	"modulus",			2,	"operator%",	false },
+	{ '+',				6,	"add",				2,	"operator+",	false },
+	{ '-',				6,	"subtract",			2,	"operator-",	false },
+	{ TK_ShiftLeft,		7,	"lshift",			2,	"operator<<",	false },
+	{ TK_ShiftRight,	7,	"rshift",			2,	"operator>>",	false },
+	{ '<',				8,	"lt",				2,	"operator<",	false },
+	{ TK_LessEq,		8,	"le",				2,	"operator<=",	false },
+	{ '>',				8,	"gt",				2,	"operator>",	false },
+	{ TK_GtrEq,			8,	"ge",				2,	"operator>=",	false },
+	{ TK_EqEq,			9,	"eq",				2,	"operator==",	false },
+	{ TK_NotEq,			9,	"ne",				2,	"operator!=",	false },
+	{ '&',				10,	"andbitwise",		2,	"operator&",	false },
+	{ '^',				11,	"eorbitwise",		2,	"operator^",	false },
+	{ '|',				12,	"orbitwise",		2,	"operator|",	false },
+	{ TK_AndAnd,		13,	"andlogical",		2,	"operator&&",	false },
+	{ TK_OrOr,			14,	"orlogical",		2,	"operator||",	false },
+	{ '?',				15,	"ifnotgoto",		3,	"",				false }, // Special handling
+	{ '=',				16,	"",					2,	"operator=",	true },
+	{ TK_AddEq,			16,	"",					2,	"operator+=",	true },
+	{ TK_SubEq,			16,	"",					2,	"operator-=",	true },
+	{ TK_MulEq,			16,	"",					2,	"operator*=",	true },
+	{ TK_DivEq,			16,	"",					2,	"operator/=",	true },
+	{ TK_ModEq,			16,	"",					2,	"operator%=" ,	true },
+	{ TK_ShiftLeftEq,	16,	"",					2,	"operator<<=",	true },
+	{ TK_ShiftRightEq,	16,	"",					2,	"operator>>=",	true },
+	{ TK_AndEq,			16,	"",					2,	"operator&=",	true },
+	{ TK_OrEq,			16,	"",					2,	"operator|=",	true },
+	{ TK_XorEq,			16,	"",					2,	"operator^=",	true },
 
-	{ '\0', 255, "", 0, "" }
+	{ '\0', 255, "", 0, "", false }
 };
 
 ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent), type(CONSTANT), classType(NULL)
@@ -114,6 +126,8 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	{
 		if(type == CONSTANT)
 			out << "pushnumber " << value << "\n";
+		else if(type == SYMBOL)
+			out << "pushnumber " << "UNIMP" << "\n";
 		else
 			out << "pushnumber " << identifier << "\n";
 		argumentTypes[0] = TypeRef(GetType());
@@ -237,18 +251,27 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 			else if(sc.CheckToken(TK_IntConst))
 			{
 				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::INT);
-				thisNode->value = sc.number;
+				thisNode->value = sc->number;
 			}
 			else if(sc.CheckToken(TK_FloatConst))
 			{
 				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::FIXED);
-				thisNode->value = static_cast<int>(sc.decimal*65536);
+				thisNode->value = static_cast<int>(sc->decimal*65536);
 			}
 			else if(sc.CheckToken(TK_StringConst))
 			{
 				thisNode->type = IDENTIFIER;
 				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::STRING);
-				thisNode->identifier = compiler.GetString(sc.str);
+				thisNode->identifier = compiler.GetString(sc->str);
+			}
+			else if(sc.CheckToken(TK_Identifier))
+			{
+				Symbol *symbol = compiler.FindSymbol(sc->str);
+				if(symbol == NULL)
+					sc.ScriptMessage(Scanner::ERROR, "Undefined symbol `%s`.", sc->str.c_str());
+				thisNode->type = SYMBOL;
+				thisNode->classType = symbol->GetType();
+				thisNode->symbol = symbol;
 			}
 			else
 				sc.ScriptMessage(Scanner::ERROR, "Expected expression term.");
@@ -271,6 +294,9 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 				{
 					if(sc.CheckToken(operators[i].token))
 					{
+						if(operators[i].reqSymbol && thisNode->type != SYMBOL)
+							sc.ScriptMessage(Scanner::ERROR, "Operation only valid on variables.");
+
 						if(operators[i].density <= opLevel)
 						{
 							opLevel = operators[i].density;

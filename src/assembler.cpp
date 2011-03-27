@@ -37,9 +37,11 @@ using namespace std;
 
 // Helper ----------------------------------------------------------------------
 
-inline void ToUpper(string &str)
+inline string ToUpper(const string &str)
 {
-	transform(str.begin(), str.end(), str.begin(), ::toupper);
+	string out(str);
+	transform(out.begin(), out.end(), out.begin(), ::toupper);
+	return out;
 }
 
 // Instructions ----------------------------------------------------------------
@@ -895,41 +897,41 @@ void Assembler::Parse(Scanner &sc)
 {
 	while(sc.GetNextToken())
 	{
-		if(sc.token == TK_Identifier)
+		if(sc->token == TK_Identifier)
 		{
 			// Check for some predefined keywords
-			if(sc.str.compare("mnemonic") == 0)
+			if(sc->str.compare("mnemonic") == 0)
 			{
 				ParseMnemonic(sc, false);
 				continue;
 			}
-			else if(sc.str.compare("constmnemonic") == 0)
+			else if(sc->str.compare("constmnemonic") == 0)
 			{
 				ParseMnemonic(sc, true);
 				continue;
 			}
-			else if(sc.str.compare("section") == 0)
+			else if(sc->str.compare("section") == 0)
 			{
 				sc.MustGetToken(TK_Identifier);
-				if(sc.str.compare("functions") == 0)
+				if(sc->str.compare("functions") == 0)
 					ParseFunctions(sc);
-				else if(sc.str.compare("load") == 0)
+				else if(sc->str.compare("load") == 0)
 					ParseLoad(sc);
-				else if(sc.str.compare("maparrays") == 0)
+				else if(sc->str.compare("maparrays") == 0)
 					ParseMapArrays(sc);
-				else if(sc.str.compare("mapvariables") == 0)
+				else if(sc->str.compare("mapvariables") == 0)
 					ParseMapVariables(sc);
-				else if(sc.str.compare("scripts") == 0)
+				else if(sc->str.compare("scripts") == 0)
 					ParseScriptsDirectory(sc);
-				else if(sc.str.compare("strings") == 0)
+				else if(sc->str.compare("strings") == 0)
 					ParseStringTable(sc);
 				else
-					sc.ScriptMessage(Scanner::ERROR, "Unknown section \"%s\".", sc.str.c_str());
+					sc.ScriptMessage(Scanner::ERROR, "Unknown section \"%s\".", sc->str.c_str());
 				continue;
 			}
 
 			// If we get a colon we have a label
-			string identifier = sc.str;
+			string identifier = sc->str;
 			if(sc.CheckToken(':'))
 			{
 				labelIndex.insert(pair<string, Constant>(identifier, Constant(code[0]->Next())));
@@ -956,11 +958,11 @@ void Assembler::Parse(Scanner &sc)
 					{
 						sc.MustGetToken(',');
 						if(sc.CheckToken(TK_Identifier))
-							code[0]->SetArgument(i++, sc.str);
+							code[0]->SetArgument(i++, sc->str);
 						else
 						{
 							sc.MustGetToken(TK_IntConst);
-							code[0]->SetArgument(i++, sc.number);
+							code[0]->SetArgument(i++, sc->number);
 						}
 					}
 					continue;
@@ -973,18 +975,18 @@ void Assembler::Parse(Scanner &sc)
 
 				if(sc.CheckToken(TK_Identifier))
 				{
-					code[0]->SetArgument(i++, sc.str);
+					code[0]->SetArgument(i++, sc->str);
 					lastValue = 0;
 				}
 				else
 				{
 					sc.MustGetToken(TK_IntConst);
-					lastValue = sc.number;
+					lastValue = sc->number;
 					code[0]->SetArgument(i++, lastValue);
 				}
 			}
 		}
-		else if(sc.token == '}')
+		else if(sc->token == '}')
 			break;
 		else
 			sc.ScriptMessage(Scanner::ERROR, "Expected assembler instruction.");
@@ -994,9 +996,9 @@ void Assembler::Parse(Scanner &sc)
 Assembler::Constant Assembler::ParseConstant(Scanner &sc) const
 {
 	if(sc.CheckToken(TK_Identifier))
-		return Constant(sc.str);
+		return Constant(sc->str);
 	sc.MustGetToken(TK_IntConst);
-	return Constant(sc.number);
+	return Constant(sc->number);
 }
 
 void Assembler::ParseFunctions(Scanner &sc)
@@ -1009,19 +1011,19 @@ void Assembler::ParseFunctions(Scanner &sc)
 		Function func;
 		if(sc.CheckToken(TK_Identifier))
 		{
-			func.label = sc.str;
-			labelIndex.insert(pair<string, Constant>(sc.str, functions.size()));
+			func.label = sc->str;
+			labelIndex.insert(pair<string, Constant>(sc->str, functions.size()));
 			sc.MustGetToken(':');
 		}
 
 		sc.MustGetToken(TK_IntConst);
-		func.numArgs = sc.number;
+		func.numArgs = sc->number;
 		sc.MustGetToken(TK_IntConst);
-		func.numVars = sc.number;
+		func.numVars = sc->number;
 		sc.MustGetToken(TK_IntConst);
-		func.hasReturn = sc.number != 0;
+		func.hasReturn = sc->number != 0;
 		sc.MustGetToken(TK_Identifier);
-		func.address = sc.str;
+		func.address = sc->str;
 		functions.push_back(func);
 	}
 	while(sc.CheckToken(','));
@@ -1035,7 +1037,7 @@ void Assembler::ParseLoad(Scanner &sc)
 	do
 	{
 		sc.MustGetToken(TK_StringConst);
-		loadImports.push_back(sc.str);
+		loadImports.push_back(sc->str);
 	}
 	while(sc.CheckToken(','));
 }
@@ -1053,22 +1055,22 @@ void Assembler::ParseMapArrays(Scanner &sc)
 		string label;
 		if(sc.CheckToken(TK_Identifier))
 		{
-			label = sc.str;
+			label = sc->str;
 			sc.MustGetToken(':');
 		}
 		sc.MustGetToken(TK_IntConst);
 		if(!label.empty())
 		{
-			labelIndex.insert(pair<string, Constant>(label, sc.number));
-			mapVariableNames.insert(pair<short, string>(sc.number, label));
+			labelIndex.insert(pair<string, Constant>(label, sc->number));
+			mapVariableNames.insert(pair<short, string>(sc->number, label));
 		}
-		array.number = sc.number;
+		array.number = sc->number;
 		sc.MustGetToken(TK_IntConst);
-		array.size = sc.number;
+		array.size = sc->number;
 		if(sc.CheckToken(TK_Identifier))
 		{
 			array.import = true;
-			array.label = sc.str;
+			array.label = sc->str;
 		}
 		else if(sc.CheckToken('{'))
 		{
@@ -1081,7 +1083,7 @@ void Assembler::ParseMapArrays(Scanner &sc)
 			if(sc.CheckToken(':'))
 			{
 				sc.MustGetToken(TK_Identifier);
-				if(sc.str.compare("strings") == 0)
+				if(sc->str.compare("strings") == 0)
 					array.strings = true;
 				else
 					sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
@@ -1107,20 +1109,20 @@ void Assembler::ParseMapVariables(Scanner &sc)
 		string label;
 		if(sc.CheckToken(TK_Identifier))
 		{
-			label = sc.str;
+			label = sc->str;
 			sc.MustGetToken(':');
 		}
 		sc.MustGetToken(TK_IntConst);
 		if(!label.empty())
 		{
-			labelIndex.insert(pair<string, Constant>(label, sc.number));
-			mapVariableNames.insert(pair<short, string>(sc.number, label));
+			labelIndex.insert(pair<string, Constant>(label, sc->number));
+			mapVariableNames.insert(pair<short, string>(sc->number, label));
 		}
-		var.number = sc.number;
+		var.number = sc->number;
 		if(sc.CheckToken(TK_Identifier))
 		{
 			var.import = true;
-			var.label = sc.str;
+			var.label = sc->str;
 		}
 		else if(sc.CheckToken('{'))
 		{
@@ -1129,7 +1131,7 @@ void Assembler::ParseMapVariables(Scanner &sc)
 			if(sc.CheckToken(':'))
 			{
 				sc.MustGetToken(TK_Identifier);
-				if(sc.str.compare("strings") == 0)
+				if(sc->str.compare("strings") == 0)
 					var.isString = true;
 				else
 					sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
@@ -1144,15 +1146,14 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 {
 	sc.MustGetToken(TK_IntConst);
 	Instruction *instruction = new Instruction();
-	instruction->opcode = sc.number;
+	instruction->opcode = sc->number;
 	instruction->direct = direct;
 	instruction->alternate = NULL;
 	instruction->args = 0;
 	instruction->argsVariable = false;
 
 	sc.MustGetToken(TK_Identifier);
-	ToUpper(sc.str);
-	instruction->name = sc.str;
+	instruction->name = ToUpper(sc->str);
 
 	if(g_verbose)
 		Print(ML_NOTICE, "Adding assembly mnemonic %d => %s.", instruction->opcode, instruction->name.c_str());
@@ -1163,10 +1164,10 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 		sc.MustGetToken(',');
 		sc.MustGetToken(TK_Identifier);
 
-		ToUpper(sc.str);
-		Instruction *parent = InstructionByMnemonic(sc.str);
+		ToUpper(sc->str);
+		Instruction *parent = InstructionByMnemonic(sc->str);
 		if(parent == NULL)
-			sc.ScriptMessage(Scanner::ERROR, "Could not find mnemonic '%s', did you define it first?", sc.str.c_str());
+			sc.ScriptMessage(Scanner::ERROR, "Could not find mnemonic '%s', did you define it first?", sc->str.c_str());
 		if(parent->alternate != NULL)
 			sc.ScriptMessage(Scanner::WARNING, "Mnemonic already had an alternate defined.");
 		parent->alternate = instruction;
@@ -1176,9 +1177,9 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	sc.MustGetToken(',');
 	// Scan the args format string and collect some information.
 	sc.MustGetToken(TK_StringConst);
-	instruction->argFormat = sc.str;
+	instruction->argFormat = sc->str;
 	bool first = true;
-	for(string::iterator iter = sc.str.begin();iter != sc.str.end();iter++)
+	for(string::const_iterator iter = sc->str.begin();iter != sc->str.end();iter++)
 	{
 		switch(*iter)
 		{
@@ -1213,20 +1214,20 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 	{
 		Script script;
 		sc.MustGetToken(TK_IntConst);
-		script.number = sc.number;
+		script.number = sc->number;
 		if(script.number > 999)
 			sc.ScriptMessage(Scanner::ERROR, "Script %d out of range.", script.number);
 		sc.MustGetToken(TK_IntConst);
-		script.type = sc.number;
+		script.type = sc->number;
 		sc.MustGetToken(TK_IntConst);
-		script.args = sc.number;
+		script.args = sc->number;
 		sc.MustGetToken(TK_Identifier);
-		script.address = sc.str;
+		script.address = sc->str;
 
 		if(sc.CheckToken('['))
 		{
 			sc.MustGetToken(TK_IntConst);
-			script.varCount = sc.number;
+			script.varCount = sc->number;
 			sc.MustGetToken(']');
 			if(!warnHexenVarCount && g_format == FORMAT_HEXEN)
 			{
@@ -1245,7 +1246,7 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 				Print(ML_WARNING, "Script flags are not supported by Hexen compatible scripts.");
 				warnHexenFlags = true;
 			}
-			script.flags |= 1<<(sc.number-1);
+			script.flags |= 1<<(sc->number-1);
 		}
 
 		scripts.push_back(script);
@@ -1261,7 +1262,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 		unsigned int expectedPosition = stringTable.size();
 		if(sc.CheckToken(TK_Identifier))
 		{
-			label = sc.str;
+			label = sc->str;
 			sc.MustGetToken(':');
 		}
 
@@ -1272,7 +1273,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 		unsigned int position = 0;
 		for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
 		{
-			if(iter->str.compare(sc.str) == 0)
+			if(iter->str.compare(sc->str) == 0)
 			{
 				if(!label.empty())
 				{
@@ -1286,7 +1287,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 		if(position != -1)
 		{
 			StringTableObject obj;
-			obj.str = sc.str;
+			obj.str = sc->str;
 			stringTable.push_back(obj);
 			labelIndex.insert(pair<string, Constant>(label, expectedPosition));
 		}

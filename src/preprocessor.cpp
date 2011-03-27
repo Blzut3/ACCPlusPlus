@@ -47,25 +47,25 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 		bool quoteOnReplace = false;
 		while(sc.GetNextToken())
 		{
-			if(sc.token != TK_Identifier && quoteOnReplace)
+			if(sc->token != TK_Identifier && quoteOnReplace)
 				quoteOnReplace = false;
 
-			if(sc.token == TK_Identifier)
+			if(sc->token == TK_Identifier)
 			{
 				for(short i = 0;i < numVars;i++)
 				{
-					if(sc.str.compare(varList[i]) == 0)
+					if(sc->str.compare(varList[i]) == 0)
 					{
 						Replace r;
-						r.position = sc.GetPos() + offset - sc.str.length();
+						r.position = sc.GetPos() + offset - sc->str.length();
 						r.index = i;
-						r.length = sc.str.length();
+						r.length = sc->str.length();
 
 						if(quoteOnReplace)
 						{
 							r.length--;
 
-							this->replacement.replace(sc.GetPos() + offset - sc.str.length() - 1, 1, 1, '"');
+							this->replacement.replace(sc.GetPos() + offset - sc->str.length() - 1, 1, 1, '"');
 							this->replacement.replace(sc.GetPos() + offset - 1, 1, 1, '"');
 							quoteOnReplace = false;
 						}
@@ -75,12 +75,12 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 					}
 				}
 			}
-			else if(sc.token == TK_MacroConcat)
+			else if(sc->token == TK_MacroConcat)
 			{
 				this->replacement.erase(sc.GetLinePos(), 2);
 				offset -= 2;
 			}
-			else if(sc.token == '#')
+			else if(sc->token == '#')
 			{
 				// This should be true if there's no whitespace.
 				if(sc.GetPos()-1 == sc.GetLinePos())
@@ -147,9 +147,9 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 	int pos = 0;
 	int ignore = 0;
 	int ifLevel = 0;
-	while(sc.token != TK_NoToken)
+	while(sc->token != TK_NoToken)
 	{
-		if(sc.token == '#')
+		if(sc->token == '#')
 		{
 			if(pos != sc.GetPos() && ignore == 0)
 			{
@@ -157,10 +157,10 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 			}
 
 			sc.MustGetToken(TK_Identifier);
-			if(sc.str.compare("define") == 0)
+			if(sc->str.compare("define") == 0)
 			{
 				sc.MustGetToken(TK_Identifier);
-				string name = sc.str;
+				string name = sc->str;
 				short numVars = 0;
 				stack<string> params;
 				if(sc.CheckToken('('))
@@ -169,7 +169,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					{
 						sc.MustGetToken(TK_Identifier);
 						numVars++;
-						params.push(sc.str);
+						params.push(sc->str);
 					}
 					while(sc.CheckToken(','));
 					sc.MustGetToken(')');
@@ -191,17 +191,17 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					delete[] varList[i];
 				delete[] varList;
 			}
-			else if(sc.str.compare("library") == 0)
+			else if(sc->str.compare("library") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
 				if(!importing)
-					libName = sc.str;
+					libName = sc->str;
 				else
-					importList.push_back(sc.str);
+					importList.push_back(sc->str);
 			}
-			else if(sc.str.compare("include") == 0 || sc.str.compare("import") == 0)
+			else if(sc->str.compare("include") == 0 || sc->str.compare("import") == 0)
 			{
-				bool import = sc.str.compare("import") == 0;
+				bool import = sc->str.compare("import") == 0;
 				sc.MustGetToken(TK_StringConst);
 				// We will use import blocks to simply preprocessing work.
 				// Note that we don't need to enter an import block if we're already in one.
@@ -209,17 +209,17 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				{
 					if(import && !importing)
 						out << "import{";
-					out << "/*meta:" << sc.str.c_str() << ":1*/" << ProcessCode(sc.str.c_str(), import, false);
+					out << "/*meta:" << sc->str.c_str() << ":1*/" << ProcessCode(sc->str.c_str(), import, false);
 					if(import && !importing)
 						out << "}";
 				}
 				else
-					ProcessCode(sc.str.c_str(), import, false);
+					ProcessCode(sc->str.c_str(), import, false);
 				sc.SkipLine();
 			}
-			else if(sc.str.compare("ifdef") == 0 || sc.str.compare("ifndef") == 0)
+			else if(sc->str.compare("ifdef") == 0 || sc->str.compare("ifndef") == 0)
 			{
-				bool invert = sc.str.compare("ifndef") == 0;
+				bool invert = sc->str.compare("ifndef") == 0;
 
 				ifLevel++;
 				if(ignore > 0)
@@ -227,13 +227,13 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				else
 				{
 					sc.MustGetToken(TK_Identifier);
-					DefineIterator item = constantMap.find(sc.str);
+					DefineIterator item = constantMap.find(sc->str);
 					if((!invert && item == constantMap.end()) || (invert && item != constantMap.end()))
 						ignore++;
 				}
 				sc.SkipLine();
 			}
-			else if(sc.str.compare("endif") == 0)
+			else if(sc->str.compare("endif") == 0)
 			{
 				ifLevel--;
 				if(ifLevel < 0)
@@ -242,15 +242,15 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					ignore--;
 				sc.SkipLine();
 			}
-			else if(sc.str.compare("error") == 0)
+			else if(sc->str.compare("error") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
-				sc.ScriptMessage(Scanner::ERROR, "%s", sc.str.c_str());
+				sc.ScriptMessage(Scanner::ERROR, "%s", sc->str.c_str());
 			}
-			else if(sc.str.compare("warning") == 0)
+			else if(sc->str.compare("warning") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
-				sc.ScriptMessage(Scanner::WARNING, "%s", sc.str.c_str());
+				sc.ScriptMessage(Scanner::WARNING, "%s", sc->str.c_str());
 				sc.SkipLine();
 			}
 			if(ignore == 0)
@@ -274,9 +274,9 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				if(expectedLine != sc.GetLine())
 					break;
 
-				if(sc.token == TK_Identifier)
+				if(sc->token == TK_Identifier)
 				{
-					DefineIterator item = constantMap.find(sc.str);
+					DefineIterator item = constantMap.find(sc->str);
 					if(item != constantMap.end())
 					{
 						if(item->second.GetNumParameters() > 0)
@@ -291,7 +291,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 							int level = 0;
 							while(sc.GetNextToken())
 							{
-								switch(sc.token)
+								switch(sc->token)
 								{
 									case '(':
 										level++;

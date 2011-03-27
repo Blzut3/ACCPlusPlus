@@ -135,4 +135,32 @@ class TypeHierarchy
 		TypeMap	types;
 };
 
+class Symbol
+{
+	public:
+		enum Scope
+		{
+			LOCAL,	// Script
+			MAP,	// Map
+			WORLD,	// Hub
+			GLOBAL	// Game
+		};
+
+		Symbol(unsigned int local, Scope scope, const std::string &name, const TypeRef &type);
+		Symbol(unsigned int local, const std::string &name, const Function *func);
+
+		unsigned int	GetLocal() const { return local; }
+		const Type		*GetType() const { return isFunction ? func->GetReturnType().GetType() : type.GetType(); }
+		bool			IsFunction() const { return isFunction; }
+	protected:
+		std::string		name;
+
+		bool			isFunction;
+		Scope			scope;
+		unsigned int	local;
+		unsigned int	index;
+		TypeRef			type;
+		const Function	*func;
+};
+
 #endif /* __TYPE_H__ */

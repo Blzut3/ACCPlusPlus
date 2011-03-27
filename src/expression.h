@@ -33,6 +33,7 @@
 class Compiler;
 struct ExpressionOperator;
 class Scanner;
+class Symbol;
 class Type;
 
 class ExpressionNode
@@ -47,7 +48,8 @@ class ExpressionNode
 		enum ValueType
 		{
 			CONSTANT,	// Resolved at compile time
-			IDENTIFIER	// Resolved at assembly time
+			IDENTIFIER,	// Resolved at assembly time
+			SYMBOL		// Resolved at compile time, non-constant
 		};
 
 		ExpressionNode(ExpressionNode *parent=NULL);
@@ -62,6 +64,7 @@ class ExpressionNode
 		const Type					*classType;
 		int							value;
 		std::string					identifier;
+		Symbol						*symbol;
 
 		static unsigned int		nextJumpPoint;
 		static std::string		GetJumpPoint();

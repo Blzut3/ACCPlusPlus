@@ -35,6 +35,7 @@
 class Scanner;
 
 class ExpressionNode;
+class Symbol;
 class TypeHierarchy;
 
 class Compiler
@@ -51,14 +52,19 @@ class Compiler
 		 * not already in the table.
 		 */
 		std::string			GetString(const std::string &lookup);
-		const TypeHierarchy	&GetTypes() { return *types; }
+		const TypeHierarchy	&GetTypes() const { return *types; }
+		Symbol				*FindSymbol(const std::string &name);
 	protected:
 		void		DumpStringTable();
 		std::string	ParseAssemblyBlock(Scanner &sc);
+		void		PopScope();
+		void		PushScope();
 
 		std::stringstream	out;
 
+		unsigned int						currentScope;
 		std::map<std::string, std::string>	stringTable;
+		std::map<std::string, Symbol>		symbolTable;
 		TypeHierarchy						*types;
 };
 

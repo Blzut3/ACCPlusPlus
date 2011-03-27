@@ -135,3 +135,17 @@ bool Function::CheckPrototype(const FunctionPrototype &function) const
 {
 	return prototype == function;
 }
+
+////////////////////////////////////////////////////////////////////////////////
+
+Symbol::Symbol(unsigned int local, Scope scope, const std::string &name, const TypeRef &type) :
+	name(name), isFunction(false), scope(scope), local(local), index(0),
+	type(type), func(NULL)
+{
+}
+
+Symbol::Symbol(unsigned int local, const std::string &name, const Function *func) :
+	name(name), isFunction(true), scope(GLOBAL), local(local), index(0),
+	type(NULL), func(func)
+{
+}
