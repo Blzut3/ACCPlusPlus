@@ -1,126 +1,56 @@
-#library "playstatman"
-#include "defines.acs"
-#import "blackfire.acs"
+//programmed to the C&C95 soundtrack XD
+#define MEMORYBLOCKSIZE 2056
+#define METADATASIZE 1
+global int 45: hashtable[];
+int lastsearchedposition;
 
-
-
-/*script heapLOAD OPEN
+function int malloc (int arraysize)
 {
-	
-}*/
-
-
-function int setheap (int locid, int arraypoint, int globalchange, int target, int value)
+	if (arraysize < 1)
+	arraysize = 1;
+int searchvalue;
+int blankarea;
+int found = 0;
+int currentsearch = lastsearchedposition;
+while (!found)
 {
-	if (!target && !globalchange)
-		target = activatortid();
+	searchvalue = hashtable[currentsearch];
 	
-	int WAD = findheap(locid, arraypoint);
-	
-	if (!WAD)
+	if (searchvalue > 0)
+	currentsearch += searchvalue + METADATASIZE;
+	else if (searchvalue < 0)
 	{
-		log(s:"variable ID ", i:locid, s:" not found!");
-		return 0;
-	}
-	else
-	{
-		if (globalchange)
+		if ( -searchvalue >= arraysize)
 		{
-			for(int acounter = 31; acounter >= 0; acounter--)
+			int newspacesize = searchvalue+arraysize;
+			if (newspacesize == 0)
 			{
-				heap[MAXPLAYERS * (1000 + acounter) + WAD] = value;
+			found = 1;
+			break;				
 			}
-			return value;
+			
 		}
 		else
 		{
-			heap[MAXPLAYERS * target + WAD] = value;
-			return value;
+		currentsearch += searchvalue + METADATASIZE;
 		}
 	}
-		
-	return 0;
-}
-
-function int getheapval(int locid, int arraypoint, int target)
-{
-		if (!target)
-		target = activatortid();
-		
-		int WAD = findheap(locid,arraypoint);
-		
-		return heap[MAXPLAYERS * target + WAD];
-}
-		
-function int findheap(int locid, int arraypoint)
-{
-	int found;
-		
-	for (int acounter = heaploclist[0]; acounter > 0; acounter--)
+	else if (searchvalue == 0)
 	{
-			if (heaploclist[10000 * acounter + VARID] == locid)
-			{
-				found = 1;
-				break;
-			}
-	}
-	if (found)
-	{
-		if (arraypoint)
-			return heaploclist[10000 * acounter + VARLOC] + arraypoint;
-	
-		return heaploclist[10000 * acounter + VARLOC];
-	}
-	return 0;
-}
-
-function void malloc(int heaploc, int arraysize)
-{
-	for(int acounter = 31; acounter >= 0; acounter--)
-	{
-		if (arraysize)
+		blankarea++;
+		if (blankarea == arraysize+METADATASIZE)
 		{
-			for (int bcounter = arraysize; bcounter >= 0; bcounter--)
-			{
-			heap[MAXPLAYERS * (1000 + acounter) + (heaploc+bcounter)] = -1;
-			}
-		}
-		else
-		heap[MAXPLAYERS * (1000 + acounter) + heaploc] = -1;
+			found = 2;
+			currentsearch -= arraysize+METADATASIZE;
+			break;
+		
+		}	
+		currentsearch++;
 	}
+	
 }
 
-/*function int checkinuse(int memloc)
-{
-	for (int acounter = 
-	
-	
-	
-}*/
+int metapointer = currentsearch+metadatasize;
+hashtable[metapointer] = arraysize;
 
-global int 1: heap []; //first value is the player number, second number is the stat you want to look up.
-int lastsearchedposition = 1; //variable that just tells the engine where it was looking last.
-
-
-function int malloc(int size)
-{
-//the initial array size will be set as the 0 index
-//each time a variable is initialized, it's size is place inside the -1 index 
-//(starting at 0 meaning -1 for the first variable)
-//the malloc function will count forward based upon the index of each of these arrays
-//size+1 == -1 index of the next variable.
-//once an adequate space is found, check the free space specified inside the -1 index
-//against the size necessary for the variable size requested. If it's not available, keep moving forward.
-
-//free space is indicated by the -1 index value being negative. While allocated (or in use) data is 
-//indicated by a positive value inside the -1 index.
-
-//when a suitable position is found, subtract it from the total space available at that location.
-//set the index value to positive
-//move the new left over value to size+1 of the space malloc'd
-//return the location in memory the space now has.
-
-
-
-}
-
+		
