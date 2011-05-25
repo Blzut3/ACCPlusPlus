@@ -27,6 +27,7 @@
 
 #include "type.h"
 #include "main.h"
+#include <sstream>
 
 using namespace std;
 
@@ -148,4 +149,24 @@ Symbol::Symbol(unsigned int local, const std::string &name, const Function *func
 	name(name), isFunction(true), scope(GLOBAL), local(local), index(0),
 	type(NULL), func(func)
 {
+}
+
+string Symbol::AssignSymbol() const
+{
+	static const char* const instructions[7] = {"assignscriptvar", "assignmapvar", "assignworldvar", "assignglobalvar", "assignmaparray", "assignworldarray", "assignglobalarray"};
+	stringstream ss;
+	ss << instructions[scope];
+	ss << " ";
+	ss << local;
+	return ss.str();
+}
+
+string Symbol::PushSymbol() const
+{
+	static const char* const instructions[7] = {"pushscriptvar", "pushmapvar", "pushworldvar", "pushglobalvar", "pushmaparray", "pushworldarray", "pushglobalarray"};
+	stringstream ss;
+	ss << instructions[scope];
+	ss << " ";
+	ss << local;
+	return ss.str();
 }

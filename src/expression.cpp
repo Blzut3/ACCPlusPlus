@@ -106,6 +106,16 @@ ExpressionNode::~ExpressionNode()
 	}
 }
 
+bool ExpressionNode::CheckAssignment() const
+{
+	// If both sides are primitives, the left is a symbol and we are assigning,
+	// we can simply call the instruction.  We need to do this since there is
+	// no easy way to handle this in assembly.  Oh well...
+	return type == SYMBOL && op->token == '=' && term[0] == NULL &&
+		symbol->GetType()->IsPrimitive() && term[1]->GetType()->IsPrimitive() &&
+		symbol->GetType() == term[1]->GetType();
+}
+
 void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) const
 {
 	TypeRef argumentTypes[2];
@@ -127,7 +137,12 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 		if(type == CONSTANT)
 			out << "pushnumber " << value << "\n";
 		else if(type == SYMBOL)
-			out << "pushnumber " << "UNIMP" << "\n";
+		{
+			// On an assignment operation we'll put the instruction after the
+			// expression is evaluated.
+			if(!CheckAssignment())
+				out << symbol->PushSymbol() << "\n";
+		}
 		else
 			out << "pushnumber " << identifier << "\n";
 		argumentTypes[0] = TypeRef(GetType());
@@ -170,8 +185,16 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	}
 
 	// Print the instruction
-	if(op->token != '\0' && op->instruction[0] != '\0')
+	if(op->token != '\0')// && op->instruction[0] != '\0')
 	{
+		if(CheckAssignment())
+		{
+			// Check to see if we're doing a multiple assignment.
+			if(parent != NULL && parent->CheckAssignment())
+				out << "dup\n";
+			out << symbol->AssignSymbol();
+		}
+
 		const Function *function = argumentTypes[0].GetType()->LookupFunction(FunctionPrototype(op->function, op->operands-1, argumentTypes+1));
 		if(!function && argumentTypes[0].GetType()->IsPrimitive() && (op->operands <= 1 || argumentTypes[1].GetType()->IsPrimitive()))
 			out << op->instruction << "\n";
@@ -272,6 +295,20 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 				thisNode->type = SYMBOL;
 				thisNode->classType = symbol->GetType();
 				thisNode->symbol = symbol;
+
+				if(sc.CheckToken('['))
+				{
+					if(symbol->IsArray())
+					{
+						// TODO: Implement array subscripts
+						ExpressionNode *node = new ExpressionNode(NULL);
+						ParseExpression(compiler, sc, out, node);
+						delete node;
+						sc.MustGetToken(']');
+					}
+					else
+						sc.ScriptMessage(Scanner::ERROR, "Array subscript operator not yet supported.");
+				}
 			}
 			else
 				sc.ScriptMessage(Scanner::ERROR, "Expected expression term.");

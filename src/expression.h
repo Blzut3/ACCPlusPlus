@@ -55,6 +55,7 @@ class ExpressionNode
 		ExpressionNode(ExpressionNode *parent=NULL);
 
 		const Type	*GetType() const;
+		bool		CheckAssignment() const;
 
 		const ExpressionOperator	*op;
 		ExpressionNode				*term[3];

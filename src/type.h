@@ -140,18 +140,24 @@ class Symbol
 	public:
 		enum Scope
 		{
-			LOCAL,	// Script
-			MAP,	// Map
-			WORLD,	// Hub
-			GLOBAL	// Game
+			LOCAL,		// Script
+			MAP,		// Map
+			WORLD,		// Hub
+			GLOBAL,		// Game
+			MAPARRAY,
+			WORLDARRAY,
+			GLOBALARRAY
 		};
 
 		Symbol(unsigned int local, Scope scope, const std::string &name, const TypeRef &type);
 		Symbol(unsigned int local, const std::string &name, const Function *func);
 
+		std::string		AssignSymbol() const;
 		unsigned int	GetLocal() const { return local; }
 		const Type		*GetType() const { return isFunction ? func->GetReturnType().GetType() : type.GetType(); }
+		bool			IsArray() const { return !IsFunction() && scope >= MAPARRAY; }
 		bool			IsFunction() const { return isFunction; }
+		std::string		PushSymbol() const;
 	protected:
 		std::string		name;
 

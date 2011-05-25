@@ -939,8 +939,7 @@ void Assembler::Parse(Scanner &sc)
 				continue;
 			}
 
-			ToUpper(identifier);
-			Instruction *instr = InstructionByMnemonic(identifier);
+			Instruction *instr = InstructionByMnemonic(ToUpper(identifier));
 			if(instr == NULL)
 				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", identifier.c_str());
 
@@ -1164,10 +1163,10 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 		sc.MustGetToken(',');
 		sc.MustGetToken(TK_Identifier);
 
-		ToUpper(sc->str);
-		Instruction *parent = InstructionByMnemonic(sc->str);
+		string parentInstr(ToUpper(sc->str));
+		Instruction *parent = InstructionByMnemonic(parentInstr);
 		if(parent == NULL)
-			sc.ScriptMessage(Scanner::ERROR, "Could not find mnemonic '%s', did you define it first?", sc->str.c_str());
+			sc.ScriptMessage(Scanner::ERROR, "Could not find mnemonic '%s', did you define it first?", parentInstr.c_str());
 		if(parent->alternate != NULL)
 			sc.ScriptMessage(Scanner::WARNING, "Mnemonic already had an alternate defined.");
 		parent->alternate = instruction;

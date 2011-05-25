@@ -40,6 +40,8 @@ Compiler::Compiler() : out(ios_base::out), currentScope(0)
 	types = new TypeHierarchy();
 	// Test symbol
 	symbolTable.insert(pair<string, Symbol>("someVar", Symbol(1, Symbol::GLOBAL, "someVar", types->GetType(TypeHierarchy::FIXED))));
+	symbolTable.insert(pair<string, Symbol>("someVar2", Symbol(1, Symbol::LOCAL, "someVar2", types->GetType(TypeHierarchy::FIXED))));
+	symbolTable.insert(pair<string, Symbol>("someArray", Symbol(1, Symbol::MAPARRAY, "someArray", types->GetType(TypeHierarchy::INT))));
 }
 
 Compiler::~Compiler()
