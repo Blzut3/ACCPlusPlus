@@ -19,8 +19,12 @@ int currentsearch = lastsearchedposition;
 while (!found)//search loop
 {
 	searchvalue = hashtable[currentsearch];
-	
-	if (searchvalue > 0) //if the memory block is allocated
+	if (searchvalue == 0)
+	{
+		found = 2;
+		break;
+	}
+	else if (searchvalue > 0) //if the memory block is allocated
 	currentsearch += searchvalue + METADATASIZE; //increase the search location by the size of the attempted allocation
 	else if (searchvalue < 0) //if the value is negative, the space is unallocated.
 	{
@@ -46,30 +50,23 @@ while (!found)//search loop
 		currentsearch += searchvalue + METADATASIZE;
 		}
 	}
-	else if (searchvalue == 0)
-	{
-		blankarea++;
-		if (blankarea == arraysize+METADATASIZE)
-		{
-			found = 2;
-			currentsearch -= arraysize;
-			break;
-		
-		}	
-		currentsearch++;
-	}
+
 	
 }
+
 switch (found)
 {
+	int metapointer
 	case 1:
-	int metapointer = currentsearch+metadatasize;
+	metapointer = currentsearch+metadatasize;
 	hashtable[metapointer] = arraysize;
 	return metapointer+1;
 	break;
 	
 	case 2:
-	hashtable[currentsearch] = arraysize;
+	hashtable[currentsearch+METADATASIZE] = arraysize;
+	metapointer = currentsearch+arraysize+METADATASIZE;
+	hastable[metapointer] = -MAXALLOCATIONSIZE;
 	return currentsearch+1;
 }
 return -1;
