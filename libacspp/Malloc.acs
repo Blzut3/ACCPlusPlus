@@ -1,6 +1,6 @@
 //programmed to the C&C95 soundtrack XD
-#define MEMORYBLOCKSIZE 2056
 #define METADATASIZE 1
+#define MAXALLOCATIONSIZE 1024
 global int 45: hashtable[];
 int lastsearchedposition;
 
@@ -8,25 +8,36 @@ function int malloc (int arraysize)
 {
 	if (arraysize < 1)
 	arraysize = 1;
+	
+	if (arraysize > MAXALLOCATIONSIZE)
+	arraysize = MAXALLOCATIONSIZE;
+	
 int searchvalue;
 int blankarea;
 int found = 0;
 int currentsearch = lastsearchedposition;
-while (!found)
+while (!found)//search loop
 {
 	searchvalue = hashtable[currentsearch];
 	
-	if (searchvalue > 0)
-	currentsearch += searchvalue + METADATASIZE;
-	else if (searchvalue < 0)
+	if (searchvalue > 0) //if the memory block is allocated
+	currentsearch += searchvalue + METADATASIZE; //increase the search location by the size of the attempted allocation
+	else if (searchvalue < 0) //if the value is negative, the space is unallocated.
 	{
-		if ( -searchvalue >= arraysize)
+		if ( -searchvalue >= arraysize) //if the space is large enough to hold the requested variable
 		{
 			int newspacesize = searchvalue+arraysize;
-			if (newspacesize == 0)
+			if (newspacesize == 0)//if the new allocation completely overwrites the empty space, terminate the search.
 			{
 			found = 1;
 			break;				
+			}
+			else if (-newspacesize <= METADATASIZE+1 && -newspacesize != 0) //if the leftover space is smaller than the minimum required space to allocate
+			{													//just add it onto the requested allocation.
+				arraysize -=newspacesize;
+				found = 1;
+				break;
+				
 			}
 			
 		}
@@ -41,7 +52,7 @@ while (!found)
 		if (blankarea == arraysize+METADATASIZE)
 		{
 			found = 2;
-			currentsearch -= arraysize+METADATASIZE;
+			currentsearch -= arraysize;
 			break;
 		
 		}	
@@ -49,8 +60,20 @@ while (!found)
 	}
 	
 }
+switch (found)
+{
+	case 1:
+	int metapointer = currentsearch+metadatasize;
+	hashtable[metapointer] = arraysize;
+	return metapointer+1;
+	break;
+	
+	case 2:
+	hashtable[currentsearch] = arraysize;
+	return currentsearch+1;
+}
+return -1;
+}
 
-int metapointer = currentsearch+metadatasize;
-hashtable[metapointer] = arraysize;
 
 		
