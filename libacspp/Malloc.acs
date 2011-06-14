@@ -1,7 +1,7 @@
 //programmed to the C&C95 soundtrack XD
 #define METADATASIZE 1
 #define MAXALLOCATIONSIZE 1024
-global int 45: hashtable[];
+global int 45: heap[];
 int lastsearchedposition;
 
 function int malloc (int arraysize)
@@ -18,7 +18,7 @@ int found = 0;
 int currentsearch = lastsearchedposition;
 while (!found)//search loop
 {
-	searchvalue = hashtable[currentsearch];
+	searchvalue = heap[currentsearch];
 	if (searchvalue == 0)
 	{
 		found = 2;
@@ -59,12 +59,12 @@ switch (found)
 	int metapointer
 	case 1:
 	metapointer = currentsearch+metadatasize;
-	hashtable[metapointer] = arraysize;
+	heap[metapointer] = arraysize;
 	return metapointer+1;
 	break;
 	
 	case 2:
-	hashtable[currentsearch+METADATASIZE] = arraysize;
+	heap[currentsearch+METADATASIZE] = arraysize;
 	metapointer = currentsearch+arraysize+METADATASIZE;
 	hastable[metapointer] = -MAXALLOCATIONSIZE;
 	return currentsearch+1;
