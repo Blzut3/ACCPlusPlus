@@ -73,8 +73,7 @@ return -1;
 }
 
 
-function int free(int codeptr)
+function void free(int codeptr)
 {
 		codeptr = -(codeptr-1); //the requested memory block's metadata is reset to available.	
-		return codeptr;
 }
