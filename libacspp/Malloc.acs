@@ -1,3 +1,4 @@
+#library "Malloc"
 //programmed to the C&C95 soundtrack XD
 #define METADATASIZE 1
 #define MAXALLOCATIONSIZE 1024
@@ -56,7 +57,7 @@ while (!found)//search loop
 
 switch (found)
 {
-	int metapointer
+	int metapointer;
 	case 1:
 	metapointer = currentsearch+metadatasize;
 	heap[metapointer] = arraysize;
@@ -66,13 +67,22 @@ switch (found)
 	case 2:
 	heap[currentsearch+METADATASIZE] = arraysize;
 	metapointer = currentsearch+arraysize+METADATASIZE;
-	hastable[metapointer] = -MAXALLOCATIONSIZE;
+	heap[metapointer] = -MAXALLOCATIONSIZE;
 	return currentsearch+1;
 }
 return -1;
 }
 
+function str M_SetValue(int pointer,int location, int value)
+{
+	heap[pointer+location+1] = value;
+	return value;
+}
 
+function str M_GetValue(int pointer, int location)
+{
+	return heap[pointer+location+1];
+}
 function void free(int codeptr)
 {
 		codeptr = -(codeptr-1); //the requested memory block's metadata is reset to available.	
