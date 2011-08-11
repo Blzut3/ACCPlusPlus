@@ -45,6 +45,7 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 		Scanner sc(replacement.c_str(), replacement.length());
 		int offset = 0;
 		bool quoteOnReplace = false;
+
 		while(sc.GetNextToken())
 		{
 			if(sc->token != TK_Identifier && quoteOnReplace)
@@ -77,7 +78,7 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 			}
 			else if(sc->token == TK_MacroConcat)
 			{
-				this->replacement.erase(sc.GetLinePos(), 2);
+				this->replacement.erase(sc.GetLinePos() + offset, 2);
 				offset -= 2;
 			}
 			else if(sc->token == '#')
@@ -87,6 +88,9 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 					quoteOnReplace = true;
 			}
 		}
+
+		if(sc.GetPos() != replacement.length())
+			this->replacement.erase(sc.GetPos() + offset);
 	}
 }
 
@@ -147,12 +151,18 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 	int pos = 0;
 	int ignore = 0;
 	int ifLevel = 0;
+	int setLine = 0;
 	while(sc->token != TK_NoToken)
 	{
 		if(sc->token == '#')
 		{
-			if(pos != sc.GetPos() && ignore == 0)
+			if(pos != sc.GetPos()-1 && ignore == 0)
 			{
+				if(setLine)
+				{
+					out << "/*meta:" << filename << ":" << setLine << "*/";
+					setLine = 0;
+				}
 				out << in.substr(pos, sc.GetPos()-pos-1);
 			}
 
@@ -174,6 +184,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					while(sc.CheckToken(','));
 					sc.MustGetToken(')');
 				}
+
 				char** varList = new char*[numVars];
 				for(short i = numVars-1;i >= 0;i--)
 				{
@@ -182,7 +193,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					strcpy(varList[i], param.c_str());
 					params.pop();
 				}
-				int substart = sc.GetPos();
+				int substart = sc.GetScanPos();
 				int subend = sc.SkipLine();
 				AddDefine(DefineConstant(name.c_str(), in.substr(substart, subend-substart), numVars, varList));
 				if(g_verbose)
@@ -212,10 +223,12 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					out << "/*meta:" << sc->str.c_str() << ":1*/" << ProcessCode(sc->str.c_str(), import, false);
 					if(import && !importing)
 						out << "}";
+					out << "\n";
 				}
 				else
 					ProcessCode(sc->str.c_str(), import, false);
 				sc.SkipLine();
+				setLine = sc.GetLine();
 			}
 			else if(sc->str.compare("ifdef") == 0 || sc->str.compare("ifndef") == 0)
 			{
@@ -241,6 +254,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				if(ignore > 0)
 					ignore--;
 				sc.SkipLine();
+				setLine = sc.GetLine();
 			}
 			else if(sc->str.compare("error") == 0)
 			{
@@ -253,8 +267,8 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				sc.ScriptMessage(Scanner::WARNING, "%s", sc->str.c_str());
 				sc.SkipLine();
 			}
-			if(ignore == 0)
-				out << "\n/*meta:" << filename << ":" << sc.GetLine() + 1 << "*/";
+			if((setLine || sc.GetPos() != sc.GetScanPos()) && ignore == 0)
+				setLine = sc.GetLine();
 			pos = sc.GetPos();
 			sc.GetNextToken();
 			continue;
@@ -266,6 +280,15 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				sc.SkipLine();
 				sc.GetNextToken();
 				continue;
+			}
+
+			if(setLine)
+			{
+				// If we skipped over some whitespace we can adjust the position
+				if(setLine != sc.GetLine())
+					pos = sc.GetPos()-sc->str.length()-sc.GetLinePos();
+				out << "/*meta:" << filename << ":" << sc.GetLine() << "*/";
+				setLine = 0;
 			}
 
 			int expectedLine = sc.GetLine();

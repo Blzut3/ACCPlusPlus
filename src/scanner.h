@@ -78,6 +78,7 @@ class Scanner
 			char			token;
 			unsigned int	tokenLine;
 			unsigned int	tokenLinePosition;
+			unsigned int	scanPos;
 		};
 
 		enum MessageLevel
@@ -98,7 +99,7 @@ class Scanner
 		int				GetLine() const { return state.tokenLine; }
 		int				GetLinePos() const { return state.tokenLinePosition; }
 		int				GetPos() const { return logicalPosition; }
-		unsigned int	GetScanPos() const { return scanPos; }
+		unsigned int	GetScanPos() const { return state.scanPos; }
 		bool			GetNextString();
 		bool			GetNextToken(bool expandState=true);
 		void			MustGetToken(char token);
@@ -128,8 +129,6 @@ class Scanner
 		unsigned int	line;
 		unsigned int	lineStart;
 		unsigned int	logicalPosition;
-		//unsigned int	tokenLine;
-		//unsigned int	tokenLinePosition;
 		unsigned int	scanPos;
 
 		bool			needNext; // If checkToken returns false this will be false.

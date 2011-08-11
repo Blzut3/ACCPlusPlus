@@ -215,22 +215,29 @@ bool Scanner::CheckToken(char token)
 
 void Scanner::ExpandState()
 {
+	scanPos = nextState.scanPos;
 	logicalPosition = scanPos;
 	CheckForWhitespace();
 
 	prevState = state;
-	//printf("SC: %s\n", nextState.str.c_str());
 	state = nextState;
 }
 
 bool Scanner::GetNextString()
 {
+	nextState.tokenLine = line;
+	nextState.tokenLinePosition = scanPos - lineStart;
+	nextState.token = TK_NoToken;
+	if(!needNext)
+		scanPos = state.scanPos;
+	CheckForWhitespace();
 	if(scanPos >= length)
 		return false;
 
 	int start = scanPos;
 	int end = scanPos;
-	if(data[scanPos] == '"') // String Constant
+	bool quoted = data[scanPos] == '"';
+	if(quoted) // String Constant
 	{
 		end = ++start; // Remove starting quote
 		scanPos++;
@@ -272,8 +279,14 @@ bool Scanner::GetNextString()
 	}
 	if(end-start > 0)
 	{
+		nextState.scanPos = scanPos;
 		SCString thisString(data+start, end-start);
-		CheckForWhitespace();
+		if(quoted)
+			Unescape(thisString);
+		nextState.str = thisString;
+		nextState.token = TK_StringConst;
+		ExpandState();
+		needNext = true;
 		return true;
 	}
 	CheckForWhitespace();
@@ -502,16 +515,28 @@ bool Scanner::GetNextToken(bool expandState)
 			else
 				break;
 		}
+		// Handle tokens at end of file.
+		if(scanPos == length)
+			end = scanPos;
 	}
 
+	nextState.scanPos = scanPos;
 	if(end-start > 0 || stringFinished)
 	{
 		nextState.str = SCString(data+start, end-start);
 		if(nextState.token == TK_FloatConst)
 		{
-			nextState.decimal = atof(SCString_GetChars(nextState.str));
-			nextState.number = static_cast<int> (nextState.decimal);
-			nextState.boolean = (nextState.number != 0);
+			if(floatHasDecimal && SCString_Len(nextState.str) == 1)
+			{
+				// Don't treat a lone '.' as a decimal.
+				nextState.token = '.';
+			}
+			else
+			{
+				nextState.decimal = atof(SCString_GetChars(nextState.str));
+				nextState.number = static_cast<int> (nextState.decimal);
+				nextState.boolean = (nextState.number != 0);
+			}
 		}
 		else if(nextState.token == TK_IntConst)
 		{
@@ -574,6 +599,10 @@ void Scanner::Rewind()
 	needNext = false;
 	nextState = state;
 	state = prevState;
+	scanPos = state.scanPos;
+
+	line = prevState.tokenLine;
+	logicalPosition = scanPos;
 }
 
 void Scanner::ScriptMessage(MessageLevel level, const char* error, ...) const
@@ -608,19 +637,15 @@ int Scanner::SkipLine()
 	while(logicalPosition < length)
 	{
 		char thisChar = data[logicalPosition];
-		char nextChar = logicalPosition+1 < length ? data[logicalPosition+1] : 0;
+		//char nextChar = logicalPosition+1 < length ? data[logicalPosition+1] : 0;
 		if(thisChar == '\n' || thisChar == '\r')
 		{
-			ret = logicalPosition++; // Return the first newline character we see.
-			if(nextChar == '\r')
-				logicalPosition++;
-			IncrementLine();
-			CheckForWhitespace();
+			ret = logicalPosition; // Return the first newline character we see.
 			break;
 		}
 		logicalPosition++;
 	}
-	if(logicalPosition > scanPos)
+	if(logicalPosition >= scanPos)
 	{
 		scanPos = logicalPosition;
 		CheckForWhitespace();
