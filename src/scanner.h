@@ -106,14 +106,19 @@ class Scanner
 		void			Rewind(); /// Only can rewind one step.z
 		void			ScriptMessage(MessageLevel level, const char* error, ...) const;
 		void			SetScriptIdentifier(const SCString &ident) { scriptIdentifier = ident; }
+		/**
+		 * Reads the rest of the line as a string token.
+		 * @return The line number of the end of the string which may differ
+		 *         from the value of GetLine() if the newline is escaped.
+		 */
 		int				SkipLine();
 		bool			TokensLeft() const;
 		const ParserState &operator*() const { return state; }
 		const ParserState *operator->() const { return &state; }
 
-		static const SCString	&Escape(SCString &str);
-		static const SCString	Escape(const char *str);
-		static const SCString	&Unescape(SCString &str);
+		static const SCString	&Escape(SCString &str, const char* escChars=NULL, const char* resChars=NULL);
+		static const SCString	Escape(const char *str, const char* escChars=NULL, const char* resChars=NULL);
+		static const SCString	&Unescape(SCString &str, const char* escChars=NULL, const char* resChars=NULL);
 
 		ParserState		state;
 

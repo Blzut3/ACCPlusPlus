@@ -633,15 +633,36 @@ void Scanner::ScriptMessage(MessageLevel level, const char* error, ...) const
 
 int Scanner::SkipLine()
 {
-	int ret = GetPos();
+	nextState.tokenLine = line;
+	nextState.tokenLinePosition = scanPos - lineStart;
+	nextState.token = TK_StringConst;
+
+	int start = logicalPosition;
+	int end = GetPos();
 	while(logicalPosition < length)
 	{
 		char thisChar = data[logicalPosition];
-		//char nextChar = logicalPosition+1 < length ? data[logicalPosition+1] : 0;
 		if(thisChar == '\n' || thisChar == '\r')
 		{
-			ret = logicalPosition; // Return the first newline character we see.
+			end = logicalPosition; // Return the first newline character we see.
 			break;
+		}
+		// If the line ends with a '\' then ignore the newline.
+		else if(thisChar == '\\' && logicalPosition+1 < length)
+		{
+			thisChar = data[logicalPosition+1];
+			if(thisChar == '\n' || thisChar == '\r')
+			{
+				if(thisChar == '\r')
+				{
+					// Windows newline skip an extra char
+					thisChar = logicalPosition+2 < length ? data[logicalPosition+2] : 0;
+					if(thisChar == '\n')
+						logicalPosition++;
+				}
+				IncrementLine();
+				logicalPosition++;
+			}
 		}
 		logicalPosition++;
 	}
@@ -652,7 +673,13 @@ int Scanner::SkipLine()
 		needNext = true;
 		logicalPosition = scanPos;
 	}
-	return ret;
+
+	nextState.scanPos = scanPos;
+	nextState.str = SCString(data+start, end-start);
+	Unescape(nextState.str, "\n", " ");
+	ExpandState();
+
+	return line;
 }
 
 bool Scanner::TokensLeft() const
@@ -663,33 +690,39 @@ bool Scanner::TokensLeft() const
 // NOTE: Be sure that '\\' is the first thing in the array otherwise it will re-escape.
 static char escapeCharacters[] = {'\\', '"', 'n', 0};
 static char resultCharacters[] = {'\\', '"', '\n', 0};
-const SCString &Scanner::Escape(SCString &str)
+const SCString &Scanner::Escape(SCString &str, const char* escChars, const char* resChars)
 {
-	for(unsigned int i = 0;escapeCharacters[i] != 0;i++)
+	if(!escChars) escChars = escapeCharacters;
+	if(!resChars) resChars = resultCharacters;
+
+	for(unsigned int i = 0;escChars[i] != 0;i++)
 	{
 		// += 2 because we'll be inserting 1 character.
-		for(SCString_Index p = 0;p < SCString_Len(str) && (p = SCString_IndexOf(str, resultCharacters[i], p)) != SCString_NPos(str);p += 2)
+		for(SCString_Index p = 0;p < SCString_Len(str) && (p = SCString_IndexOf(str, resChars[i], p)) != SCString_NPos(str);p += 2)
 		{
 			SCString_InsertChar(str, p, '\\');
 		}
 	}
 	return str;
 }
-const SCString Scanner::Escape(const char *str)
+const SCString Scanner::Escape(const char *str, const char* escChars, const char* resChars)
 {
 	SCString tmp(str);
-	Escape(tmp);
+	Escape(tmp, escChars, resChars);
 	return tmp;
 }
-const SCString &Scanner::Unescape(SCString &str)
+const SCString &Scanner::Unescape(SCString &str, const char* escChars, const char* resChars)
 {
-	for(unsigned int i = 0;escapeCharacters[i] != 0;i++)
+	if(!escChars) escChars = escapeCharacters;
+	if(!resChars) resChars = resultCharacters;
+
+	for(unsigned int i = 0;escChars[i] != 0;i++)
 	{
 		SCString sequence("\\");
-		SCString_AppendChar(sequence, escapeCharacters[i]);
+		SCString_AppendChar(sequence, escChars[i]);
 		for(SCString_Index p = 0;p < SCString_Len(str) && (p = SCString_IndexOfSeq(str, sequence, p)) != SCString_NPos(str);p++)
 		{
-			SCString_Unescape(str, SCString_IndexOfSeq(str, sequence, p), resultCharacters[i]);
+			SCString_Unescape(str, SCString_IndexOfSeq(str, sequence, p), resChars[i]);
 		}
 	}
 	return str;

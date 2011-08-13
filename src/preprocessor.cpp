@@ -193,11 +193,13 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					strcpy(varList[i], param.c_str());
 					params.pop();
 				}
-				int substart = sc.GetScanPos();
-				int subend = sc.SkipLine();
-				AddDefine(DefineConstant(name.c_str(), in.substr(substart, subend-substart), numVars, varList));
+				int newLine = sc.SkipLine();
+				if(sc.GetLine() != newLine)
+					setLine = newLine;
+
+				AddDefine(DefineConstant(name.c_str(), sc->str, numVars, varList));
 				if(g_verbose)
-					Print(ML_NOTICE, "Adding Define: %s as \"%s\".", name.c_str(), in.substr(substart, subend-substart).c_str());
+					Print(ML_NOTICE, "Adding Define: %s as \"%s\".", name.c_str(), sc->str.c_str());
 				for(short i = 0;i < numVars;i++)
 					delete[] varList[i];
 				delete[] varList;
