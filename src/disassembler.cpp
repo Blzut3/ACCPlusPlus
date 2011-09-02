@@ -185,11 +185,11 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 
 	// Disassemble the scripts!
 	list<Range> disassembledRanges;
-	for(list<ScriptPointer>::iterator iter = scripts.begin();iter != scripts.end();iter++)
+	for(list<ScriptPointer>::iterator iter = scripts.begin();iter != scripts.end();++iter)
 	{
 		// Check the ranges first!
 		bool disassembled = false;
-		for(list<Range>::const_iterator range = disassembledRanges.begin();range != disassembledRanges.end();range++)
+		for(list<Range>::const_iterator range = disassembledRanges.begin();range != disassembledRanges.end();++range)
 		{
 			if(range->start <= data+iter->address && range->end >= data+iter->address)
 			{
@@ -215,7 +215,7 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 				out << "\t" << instr.mnemonic;
 				char lastArgType = 'I';
 				unsigned int lastArg = 0;
-				for(string::const_iterator arg = instr.params.begin();arg != instr.params.end();arg++)
+				for(string::const_iterator arg = instr.params.begin();arg != instr.params.end();++arg)
 				{
 					if(*arg == '+')
 						continue;

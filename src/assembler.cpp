@@ -73,8 +73,7 @@ class Assembler::ByteCode
 			if(args != NULL)
 				delete[] args;
 
-			if(HasNext())
-				delete next;
+			delete next;
 		}
 
 		void			Allocate(Assembler::Instruction *opcode)
@@ -110,7 +109,7 @@ class Assembler::ByteCode
 
 		bool			HasNext() const
 		{
-			return next == NULL || next->IsNull();
+			return next != NULL && !next->IsNull();
 		}
 
 		const Assembler::Constant	&GetArgument(unsigned int i) const
@@ -145,7 +144,7 @@ class Assembler::ByteCode
 				return size;
 			const Assembler::Constant *lastValue = &unresolved;
 			char lastType = '\0';
-			for(string::const_iterator iter = opcode->argFormat.begin();iter != opcode->argFormat.end();iter++)
+			for(string::const_iterator iter = opcode->argFormat.begin();iter != opcode->argFormat.end();++iter)
 			{
 				switch(*iter)
 				{
@@ -355,15 +354,14 @@ int Assembler::Constant::Resolve(const Assembler *assembler) const
 
 Assembler::Assembler()
 {
-	code[0] = code[1] = new ByteCode();
+	code[CODE_TAIL] = code[CODE_HEAD] = new ByteCode();
 }
 
 Assembler::~Assembler()
 {
-	if(code[0] != NULL)
-		delete code[0];
+	delete code[CODE_HEAD];
 
-	for(InstructionMap::iterator iter = instructionMap.begin();iter != instructionMap.end();iter++)
+	for(InstructionMap::iterator iter = instructionMap.begin();iter != instructionMap.end();++iter)
 	{
 		delete iter->second;
 	}
@@ -382,7 +380,7 @@ std::string Assembler::Assemble(Scanner &sc)
 
 	stringstream out(ios_base::out|ios_base::binary);
 	// Write header.
-	code[1]->PushOffset(8);
+	code[CODE_HEAD]->PushOffset(8);
 	unsigned int size = GetByteCodeSize()+8;
 
 	// first 8 bytes go in the header, the rest are technically a footer.
@@ -400,7 +398,7 @@ std::string Assembler::Assemble(Scanner &sc)
 	}
 	out.write(header, 8);
 
-	ByteCode *pCode = code[1];
+	ByteCode *pCode = code[CODE_HEAD];
 	while(pCode->OpCode() != NULL)
 	{
 		char data[4] = {WriteLittleLongDirect(pCode->OpCode()->opcode)};
@@ -426,7 +424,7 @@ std::string Assembler::Assemble(Scanner &sc)
 		char lastType = '\0';
 		if(*type == '+')
 		{
-			type++;
+			++type;
 			if(out.tellp()%4 != 0)
 			{
 				WriteLittleLong(data, 0);
@@ -443,14 +441,14 @@ std::string Assembler::Assemble(Scanner &sc)
 			{
 				if(lastValue-- <= 0)
 				{
-					type++;
+					++type;
 					lastType = *type;
 				}
 			}
 			else
 			{
 				lastType = *type;
-				type++;
+				++type;
 			}
 
 			switch(lastType)
@@ -476,7 +474,7 @@ std::string Assembler::Assemble(Scanner &sc)
 		char directoryHeader[4];
 		WriteLittleLong(directoryHeader, scripts.size());
 		out.write(directoryHeader, 4);
-		for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+		for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
 		{
 			int number = iter->number + (iter->type*1000);
 			int args = iter->args;
@@ -502,7 +500,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			unsigned int numScriptsWithFlags = 0;
 			WriteLittleLong(chunkHeader+4, scripts.size()*8);
 			out.write(chunkHeader, 8);
-			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
 			{
 				const Constant *address = ResolveLabel(iter->address);
 				if(address == NULL)
@@ -523,7 +521,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "SFLG", 4);
 				WriteLittleLong(chunkHeader+4, numScriptsWithFlags*4);
 				out.write(chunkHeader, 8);
-				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
 				{
 					if(iter->flags == 0)
 						continue;
@@ -538,7 +536,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "SVCT", 4);
 				WriteLittleLong(chunkHeader+4, numScriptsWithVarCount*4);
 				out.write(chunkHeader, 8);
-				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();iter++)
+				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
 				{
 					if(iter->varCount == 20)
 						continue;
@@ -566,11 +564,11 @@ std::string Assembler::Assemble(Scanner &sc)
 		{
 			unsigned int size = 0;
 			memcpy(chunkHeader, "LOAD", 4);
-			for(list<string>::const_iterator iter = loadImports.begin();iter != loadImports.end();iter++)
+			for(list<string>::const_iterator iter = loadImports.begin();iter != loadImports.end();++iter)
 				size += iter->length()+1;
 			WriteLittleLong(chunkHeader+4, size);
 			out.write(chunkHeader, 8);
-			for(list<string>::const_iterator iter = loadImports.begin();iter != loadImports.end();iter++)
+			for(list<string>::const_iterator iter = loadImports.begin();iter != loadImports.end();++iter)
 				out.write(iter->c_str(), iter->length()+1);
 		}
 
@@ -581,7 +579,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			memcpy(chunkHeader, "FUNC", 4);
 			WriteLittleLong(chunkHeader+4, functions.size()*8);
 			out.write(chunkHeader, 8);
-			for(list<Function>::const_iterator iter = functions.begin();iter != functions.end();iter++)
+			for(list<Function>::const_iterator iter = functions.begin();iter != functions.end();++iter)
 			{
 				const Constant *address = ResolveLabel(iter->address);
 				if(address == NULL)
@@ -611,7 +609,7 @@ std::string Assembler::Assemble(Scanner &sc)
 
 			// To do this we might as well use the loop we use to dump init
 			// data.
-			for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+			for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
 			{
 				if(iter->import)
 				{
@@ -635,7 +633,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				char* data = new char[(iter->size+1)*4];
 				char* tmp = data+4;
 				WriteLittleLong(data, iter->number);
-				for(list<Constant>::const_iterator citer = iter->values.begin();citer != iter->values.end();citer++)
+				for(list<Constant>::const_iterator citer = iter->values.begin();citer != iter->values.end();++citer)
 				{
 					WriteLittleLong(tmp, citer->Resolve(this));
 					tmp += 4;
@@ -650,7 +648,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "ARAY", 4);
 				WriteLittleLong(chunkHeader+4, arrayChunkSizes[0]);
 				out.write(chunkHeader, 8);
-				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
 				{
 					if(iter->import)
 						continue;
@@ -666,7 +664,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				out.write(chunkHeader, 8);
 				char numArrayImportsOut[4] = {WriteLittleLongDirect(numArrayImports)};
 				out.write(numArrayImportsOut, 4);
-				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
 				{
 					if(!iter->import)
 						continue;
@@ -681,7 +679,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "ASTR", 4);
 				WriteLittleLong(chunkHeader+4, numStringArrays*4);
 				out.write(chunkHeader, 8);
-				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();iter++)
+				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
 				{
 					if(iter->import || !iter->strings)
 						continue;
@@ -702,7 +700,7 @@ std::string Assembler::Assemble(Scanner &sc)
 			unsigned int varStart = 0xFFFFFFFF;
 			unsigned int varEnd = 0;
 
-			for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+			for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
 			{
 				if(iter->import)
 				{
@@ -727,7 +725,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				out.write(chunkHeader, 8);
 				char* data = new char[varStart];
 				WriteLittleLong(data, varEnd-varStart+1);
-				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
 				{
 					WriteLittleLong(data+4+(iter->number - varStart), iter->value.Resolve(this));
 				}
@@ -740,7 +738,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "MIMP", 4);
 				WriteLittleLong(chunkHeader+4, importChunkSize);
 				out.write(chunkHeader, 8);
-				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
 				{
 					if(!iter->import)
 						continue;
@@ -755,7 +753,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "MSTR", 4);
 				WriteLittleLong(chunkHeader+4, numStringVars*4);
 				out.write(chunkHeader, 8);
-				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();iter++)
+				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
 				{
 					if(iter->import || !iter->isString)
 						continue;
@@ -809,8 +807,8 @@ string Assembler::EncryptString(const string &str, unsigned int offset)
 unsigned int Assembler::GetByteCodeSize() const
 {
 	unsigned int size = 0;
-	ByteCode *pCode = code[1];
-	while(pCode->OpCode() != NULL)
+	ByteCode *pCode = code[CODE_HEAD];
+	while(!pCode->IsNull())
 	{
 		size += pCode->GetSize();
 		pCode = pCode->Next();
@@ -821,7 +819,7 @@ unsigned int Assembler::GetByteCodeSize() const
 unsigned int Assembler::GetStringTableSize(StringTable &table, unsigned int offset)
 {
 	unsigned int size = 0;
-	for(StringTable::iterator iter = table.begin();iter != table.end();iter++)
+	for(StringTable::iterator iter = table.begin();iter != table.end();++iter)
 	{
 		iter->offset = offset + size;
 		size += iter->str.length()+1;
@@ -841,12 +839,12 @@ void Assembler::Optimize()
 {
 	// This function handles switching constant pushes to direct mnemonics.
 
-	ByteCode *pCode = code[1];
+	ByteCode *pCode = code[CODE_HEAD];
 
 	ByteCode *firstConstPush = NULL;
 	ByteCode *lastConstPush = NULL;
 	unsigned short constPushes = 0;
-	while(pCode->OpCode() != NULL)
+	while(!pCode->IsNull())
 	{
 		if(pCode->IsLabeled()) // Only optimize past labels.
 			constPushes = 0;
@@ -934,8 +932,8 @@ void Assembler::Parse(Scanner &sc)
 			string identifier = sc->str;
 			if(sc.CheckToken(':'))
 			{
-				labelIndex.insert(pair<string, Constant>(identifier, Constant(code[0]->Next())));
-				code[0]->Next()->SetLabeled(true);
+				labelIndex.insert(pair<string, Constant>(identifier, Constant(code[CODE_TAIL]->Next())));
+				code[CODE_TAIL]->Next()->SetLabeled(true);
 				continue;
 			}
 
@@ -944,24 +942,24 @@ void Assembler::Parse(Scanner &sc)
 				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", identifier.c_str());
 
 			// Create our code storage.
-			code[0] = code[0]->Next();
-			code[0]->Allocate(instr);
+			code[CODE_TAIL] = code[CODE_TAIL]->Next();
+			code[CODE_TAIL]->Allocate(instr);
 			unsigned char i = 0;
 			int lastValue = 0;
-			for(string::iterator iter = instr->argFormat.begin();iter != instr->argFormat.end();iter++)
+			for(string::iterator iter = instr->argFormat.begin();iter != instr->argFormat.end();++iter)
 			{
 				if(*iter == '-')
 				{
-					code[0]->AllocateArgumentSpace(i - 1);
+					code[CODE_TAIL]->AllocateArgumentSpace(i - 1);
 					while(lastValue-- > 0)
 					{
 						sc.MustGetToken(',');
 						if(sc.CheckToken(TK_Identifier))
-							code[0]->SetArgument(i++, sc->str);
+							code[CODE_TAIL]->SetArgument(i++, sc->str);
 						else
 						{
 							sc.MustGetToken(TK_IntConst);
-							code[0]->SetArgument(i++, sc->number);
+							code[CODE_TAIL]->SetArgument(i++, sc->number);
 						}
 					}
 					continue;
@@ -974,14 +972,14 @@ void Assembler::Parse(Scanner &sc)
 
 				if(sc.CheckToken(TK_Identifier))
 				{
-					code[0]->SetArgument(i++, sc->str);
+					code[CODE_TAIL]->SetArgument(i++, sc->str);
 					lastValue = 0;
 				}
 				else
 				{
 					sc.MustGetToken(TK_IntConst);
 					lastValue = sc->number;
-					code[0]->SetArgument(i++, lastValue);
+					code[CODE_TAIL]->SetArgument(i++, lastValue);
 				}
 			}
 		}
@@ -1178,7 +1176,7 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	sc.MustGetToken(TK_StringConst);
 	instruction->argFormat = sc->str;
 	bool first = true;
-	for(string::const_iterator iter = sc->str.begin();iter != sc->str.end();iter++)
+	for(string::const_iterator iter = sc->str.begin();iter != sc->str.end();++iter)
 	{
 		switch(*iter)
 		{
@@ -1270,7 +1268,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 		// way than iterating through all the strings.
 		sc.MustGetToken(TK_StringConst);
 		unsigned int position = 0;
-		for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();iter++)
+		for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();++iter)
 		{
 			if(iter->str.compare(sc->str) == 0)
 			{
@@ -1312,14 +1310,14 @@ void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, boo
 
 	char* data = new char[table.size()*4];
 	unsigned int pos = 0;
-	for(StringTable::const_iterator iter = table.begin();iter != table.end();iter++)
+	for(StringTable::const_iterator iter = table.begin();iter != table.end();++iter)
 	{
 		WriteLittleLong(data+pos, iter->offset);
 		pos += 4;
 	}
 	out.write(data, table.size()*4);
 	delete[] data;
-	for(StringTable::const_iterator iter = table.begin();iter != table.end();iter++)
+	for(StringTable::const_iterator iter = table.begin();iter != table.end();++iter)
 	{
 		if(encrypt)
 			out.write(EncryptString(iter->str, iter->offset).c_str(), iter->str.length()+1);

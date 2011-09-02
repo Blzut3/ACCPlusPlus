@@ -234,7 +234,6 @@ string ExpressionNode::GetJumpPoint()
 ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc, stringstream &out, ExpressionNode *root, unsigned char opLevel)
 {
 	// We can't back out of our level in this recursion
-	unsigned char initialLevel = opLevel;
 	if(root == NULL)
 		root = new ExpressionNode();
 

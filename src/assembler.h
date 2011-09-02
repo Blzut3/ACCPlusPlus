@@ -94,7 +94,12 @@ class Assembler
 		static unsigned int	GetStringTableSize(StringTable &table, unsigned int offset);
 		static void			WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful=false, bool encrypt=false);
 
-		ByteCode		*code[2]; // 0 = end, 1 = start
+		enum
+		{
+			CODE_TAIL,
+			CODE_HEAD
+		};
+		ByteCode		*code[2];
 
 		std::list<std::string>	loadImports;
 		std::list<Function>		functions;

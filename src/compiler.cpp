@@ -141,7 +141,7 @@ void Compiler::DumpStringTable()
 		while(iter != stringTable.end())
 		{
 			out << "\t" << iter->second << ": \"" << iter->first << "\"";
-			iter++;
+			++iter;
 			if(iter != stringTable.end())
 				out << ",";
 			out << "\n";

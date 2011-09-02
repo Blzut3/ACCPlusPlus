@@ -100,7 +100,7 @@ string DefineConstant::DoReplace(const char* const parameters[]) const
 	{
 		string out(replacement);
 		int offset = 0;
-		for(list<Replace>::const_iterator iter = replaces.begin();iter != replaces.end();iter++)
+		for(list<Replace>::const_iterator iter = replaces.begin();iter != replaces.end();++iter)
 		{
 			out.replace(iter->position + offset, iter->length, parameters[iter->index]);
 			offset += strlen(parameters[iter->index]) - iter->length;
@@ -120,7 +120,7 @@ void Preprocessor::AddDefine(const DefineConstant &constant)
 void Preprocessor::GetImports(string* buffer) const
 {
 	unsigned int i = 0;
-	for(list<string>::const_iterator iter = importList.begin();iter != importList.end();iter++)
+	for(list<string>::const_iterator iter = importList.begin();iter != importList.end();++iter)
 	{
 		buffer[i++] = *iter;
 	}
@@ -373,7 +373,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 		if(importList.size() > 0)
 		{
 			out << "section load\n";
-			for(list<string>::const_iterator iter = importList.begin();iter != importList.end();iter++)
+			for(list<string>::const_iterator iter = importList.begin();iter != importList.end();++iter)
 			{
 				if(iter != importList.begin())
 					out << ",\n";

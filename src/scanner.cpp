@@ -626,6 +626,7 @@ void Scanner::ScriptMessage(MessageLevel level, const char* error, ...) const
 	va_start(list, error);
 	vfprintf(stderr, newMessage, list);
 	va_end(list);
+	delete[] newMessage;
 
 	if(level == ERROR)
 		exit(0);

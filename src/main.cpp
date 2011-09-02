@@ -85,7 +85,7 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 	}
 
 	ifstream in;
-	for(list<string>::const_iterator iter = includeDirs.begin();iter != includeDirs.end();iter++)
+	for(list<string>::const_iterator iter = includeDirs.begin();iter != includeDirs.end();++iter)
 	{
 		in.open((*iter + "/" + filename).c_str(), ios_base::binary|ios_base::in);
 		if(in.is_open())
