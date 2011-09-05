@@ -39,7 +39,7 @@ const Function *Type::LookupFunction(const FunctionPrototype &function) const
 {
 #if 1
 	string argumentProtocol;
-	for(int i = 0;i < function.GetArgCount();++i)
+	for(unsigned int i = 0;i < function.GetArgCount();++i)
 	{
 		argumentProtocol += function.GetArgType(i).GetType()->GetName();
 		if(i != function.GetArgCount()-1)

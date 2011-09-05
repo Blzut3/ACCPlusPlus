@@ -90,6 +90,8 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 		in.open((*iter + "/" + filename).c_str(), ios_base::binary|ios_base::in);
 		if(in.is_open())
 			break;
+		else
+			in.clear();
 	}
 	if(!in.is_open())
 	{
@@ -102,7 +104,7 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 	inBuffer[size] = 0;
 	in.seekg(0, ios_base::beg);
 	in.read(inBuffer, size);
-	if(in.fail())
+	if(in.fail() && !in.eof())
 	{
 		delete[] inBuffer;
 		Print(ML_ERROR, "Could not read from \"%s\"", filename);

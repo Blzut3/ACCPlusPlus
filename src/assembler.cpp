@@ -417,51 +417,54 @@ std::string Assembler::Assemble(Scanner &sc)
 		else
 			out.write(data, 4);
 
-		// Write out the arguments.  We need to scan for the width of the
-		// argument as well.
-		string::const_iterator type = pCode->OpCode()->argFormat.begin();
-		int lastValue = 0;
-		char lastType = '\0';
-		if(*type == '+')
+		if(pCode->GetNumArguments() > 0)
 		{
-			++type;
-			if(out.tellp()%4 != 0)
+			// Write out the arguments.  We need to scan for the width of the
+			// argument as well.
+			string::const_iterator type = pCode->OpCode()->argFormat.begin();
+			int lastValue = 0;
+			char lastType = '\0';
+			if(*type == '+')
 			{
-				WriteLittleLong(data, 0);
-				out.write(data, 4 - (out.tellp()%4));
-			}
-		}
-		for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
-		{
-			WriteLittleLong(data, pCode->GetArgument(i).Resolve(this));
-			if(*type != '-')
-				lastValue = pCode->GetArgument(i).Resolve(this);
-
-			if(*type == '-')
-			{
-				if(lastValue-- <= 0)
+				++type;
+				if(out.tellp()%4 != 0)
 				{
-					++type;
-					lastType = *type;
+					WriteLittleLong(data, 0);
+					out.write(data, 4 - (out.tellp()%4));
 				}
 			}
-			else
+			for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
 			{
-				lastType = *type;
-				++type;
-			}
+				WriteLittleLong(data, pCode->GetArgument(i).Resolve(this));
+				if(*type != '-')
+					lastValue = pCode->GetArgument(i).Resolve(this);
 
-			switch(lastType)
-			{
-				default:
-					out.write(data, 4);
-					break;
-				case 'S':
-					out.write(data, 2);
-					break;
-				case 'B':
-					out.write(data, 1);
-					break;
+				if(*type == '-')
+				{
+					if(lastValue-- <= 0)
+					{
+						++type;
+						lastType = *type;
+					}
+				}
+				else
+				{
+					lastType = *type;
+					++type;
+				}
+
+				switch(lastType)
+				{
+					default:
+						out.write(data, 4);
+						break;
+					case 'S':
+						out.write(data, 2);
+						break;
+					case 'B':
+						out.write(data, 1);
+						break;
+				}
 			}
 		}
 
@@ -505,7 +508,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				const Constant *address = ResolveLabel(iter->address);
 				if(address == NULL)
 					sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.c_str(), iter->number);
-				char sptr[8] = {0,0, iter->type, iter->args, 0,0,0,0};
+				char sptr[8] = {0,0, (unsigned char)iter->type, (unsigned char)iter->args, 0,0,0,0};
 				WriteLittleShort(sptr, iter->number);
 				WriteLittleLong(sptr+4, address->Resolve(this));
 				out.write(sptr, 8);
@@ -584,7 +587,7 @@ std::string Assembler::Assemble(Scanner &sc)
 				const Constant *address = ResolveLabel(iter->address);
 				if(address == NULL)
 					sc.ScriptMessage(Scanner::ERROR, "Function \"%s\" undefined.", iter->address.c_str());
-				char data[8] = {iter->numArgs,iter->numVars,iter->hasReturn,0, 0,0,0,0};
+				char data[8] = {(unsigned char)iter->numArgs,(unsigned char)iter->numVars,iter->hasReturn,0, 0,0,0,0};
 				WriteLittleLong(data+4, address->Resolve());
 				out.write(data, 8);
 				StringTableObject strObj;
