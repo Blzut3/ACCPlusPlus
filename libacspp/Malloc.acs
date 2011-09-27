@@ -2,9 +2,10 @@
 //programmed to the C&C95 soundtrack XD
 #define METADATASIZE 1
 #define MAXALLOCATIONSIZE 1024
+#define DUMPHEAP 999
 global int 45: heap[];
 int lastsearchedposition;
-
+global int 46: Malloc_Firstload;
 function int malloc (int arraysize)
 {
 	if (arraysize < 1)
@@ -16,74 +17,85 @@ function int malloc (int arraysize)
 int searchvalue;
 int blankarea;
 int found = 0;
-int currentsearch = lastsearchedposition;
+int currentsearch = 0;
 while (!found)//search loop
 {
+	if (!Malloc_FirstLoad)
+	{
+		heap[0] = -MAXALLOCATIONSIZE;
+		Malloc_FirstLoad = 1;
+		//found =1;
+		//break;
+	}
 	searchvalue = heap[currentsearch];
-	if (searchvalue == 0)
+	printbold(s:"memcheck - ", i:currentsearch, s:"   ===  sv: ", i:searchvalue);
+/*	if (searchvalue == 0)
 	{
 		found = 2;
 		break;
-	}
-	else if (searchvalue > 0) //if the memory block is allocated
-	currentsearch += searchvalue + METADATASIZE; //increase the search location by the size of the attempted allocation
-	else if (searchvalue < 0) //if the value is negative, the space is unallocated.
+	}*/
+	if (searchvalue > 0) //if the memory block is allocated
 	{
-		if ( -searchvalue >= arraysize) //if the space is large enough to hold the requested variable
-		{
-			int newspacesize = searchvalue+arraysize;
-			if (newspacesize == 0)//if the new allocation completely overwrites the empty space, terminate the search.
-			{
-			found = 1;
-			break;				
-			}
-			else if (-newspacesize <= METADATASIZE+1 && -newspacesize != 0) //if the leftover space is smaller than the minimum required space to allocate
-			{													//just add it onto the requested allocation.
-				arraysize -=newspacesize;
-				found = 1;
-				break;
-				
-			}
-			
-		}
-		else
-		{
-		currentsearch += searchvalue + METADATASIZE;
-		}
+	printbold(s:"mem block allocated - p: ",i:currentsearch, s: "  [value: ", i:searchvalue);
+	currentsearch += searchvalue + METADATASIZE; //increase the search location by the size of the found allocation to get to the next pointer.
 	}
 
-	
+	if (searchvalue < 0) //if the value is negative, the space is unallocated.
+	{
+		printbold(s:"unallocated space found");
+		found =1;
+		//add error checking for too small allocation space.
+	}
 }
 
-switch (found)
+int metapointer;
+/*switch (found)
 {
-	int metapointer;
-	case 1:
-	metapointer = currentsearch+metadatasize;
+	case 1:*/
+	metapointer = currentsearch;/*+metadatasize;*/
+	printbold(s:"f1 point loc - ", i:metapointer);
+	searchvalue += arraysize+METADATASIZE;
+	heap[currentsearch + arraysize+METADATASIZE] = searchvalue;
 	heap[metapointer] = arraysize;
-	return metapointer+1;
-	break;
-	
+	printbold(s:"final loc: ", i:metapointer+metadatasize);
+	return metapointer+METADATASIZE;
+/*
 	case 2:
+	printbold(s:"f2 point loc - ", i:metapointer);
 	heap[currentsearch+METADATASIZE] = arraysize;
 	metapointer = currentsearch+arraysize+METADATASIZE;
 	heap[metapointer] = -MAXALLOCATIONSIZE;
 	return currentsearch+1;
-}
-return -1;
+}*/
+
+printbold(s:"faillll");
+return 0;
 }
 
 function str M_SetValue(int pointer,int location, int value)
 {
-	heap[pointer+location+1] = value;
+	heap[pointer+location] = value;
 	return value;
 }
 
 function str M_GetValue(int pointer, int location)
 {
-	return heap[pointer+location+1];
+	return heap[pointer+location];
 }
 function void free(int codeptr)
 {
-		codeptr = -(codeptr-1); //the requested memory block's metadata is reset to available.	
+		heap[codeptr-1] *= -1; //the requested memory block's metadata is reset to available.	
+}
+
+
+Script DUMPHEAP (void)
+{
+	///for (int bcounter = 1; bcounter < 5; bcounter++)
+	//{
+		for (int acounter = 0; acounter < 128; acounter++)
+		{
+		log(i:acounter, s:": ", i:heap[acounter], s:"  -  ", s:heap[acounter]);
+		}
+		delay(1);
+	//}
 }
