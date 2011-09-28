@@ -44,6 +44,10 @@ while (!found)//search loop
 	{
 		printbold(s:"unallocated space found");
 		found =1;
+		if (-searchvalue >= arraysize+METADATASIZE + 2)
+		{
+			
+		}
 		//add error checking for too small allocation space.
 	}
 }
@@ -54,8 +58,11 @@ int metapointer;
 	case 1:*/
 	metapointer = currentsearch;/*+metadatasize;*/
 	printbold(s:"f1 point loc - ", i:metapointer);
+	if(-searchvalue != arraysize)
+	{
 	searchvalue += arraysize+METADATASIZE;
 	heap[currentsearch + arraysize+METADATASIZE] = searchvalue;
+	}
 	heap[metapointer] = arraysize;
 	printbold(s:"final loc: ", i:metapointer+metadatasize);
 	return metapointer+METADATASIZE;
@@ -84,7 +91,7 @@ function str M_GetValue(int pointer, int location)
 }
 function void free(int codeptr)
 {
-		heap[codeptr-1] *= -1; //the requested memory block's metadata is reset to available.	
+		heap[(codeptr-1)] *= -1; //the requested memory block's metadata is reset to available.	
 }
 
 
