@@ -43,12 +43,35 @@ while (!found)//search loop
 	if (searchvalue < 0) //if the value is negative, the space is unallocated.
 	{
 		printbold(s:"unallocated space found");
-		found =1;
-		if (-searchvalue >= arraysize+METADATASIZE + 2)
+		//found =1;
+		
+		
+		if (-searchvalue < arraysize+METADATASIZE)//error checking for too small allocation space.
 		{
-			
+			currentsearch += -(searchvalue) + METADATASIZE;
 		}
-		//add error checking for too small allocation space.
+		
+		else if(-searchvalue == arraysize+METADATASIZE)
+		{
+			found = 1;
+		}
+		else if(-searchvalue >= arraysize+metadatasize)
+		{
+			if (searchvalue + (arraysize+metadatasize) <= 2)
+			{
+				int acalculator = searchvalue + (arraysize+metadatasize);
+				log(s:"leftover space too small to use, adding it to current allocation - pointer: ", i:currentsearch, s:"  amount: ", i:acalculator);
+				arraysize += acalculator;
+				found = 1;
+			}
+			else
+			{
+				found = 1;
+			}
+		}
+				
+		
+		
 	}
 }
 
