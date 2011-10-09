@@ -28,7 +28,7 @@ while (!found)//search loop
 {
 
 	searchvalue = heap[currentsearch];
-	printbold(s:"memcheck - ", i:currentsearch, s:"   ===  sv: ", i:searchvalue);
+	//printbold(s:"memcheck - ", i:currentsearch, s:"   ===  sv: ", i:searchvalue);
 	if (searchvalue == 0)
 	{
 		heap[currentsearch] = -MAXALLOCATIONSIZE;
@@ -36,13 +36,13 @@ while (!found)//search loop
 	}
 	if (searchvalue > 0) //if the memory block is allocated
 	{
-	printbold(s:"mem block allocated - p: ",i:currentsearch, s: "  [value: ", i:searchvalue);
+	//printbold(s:"mem block allocated - p: ",i:currentsearch, s: "  [value: ", i:searchvalue);
 	currentsearch += searchvalue + METADATASIZE; //increase the search location by the size of the found allocation to get to the next pointer.
 	}
 
 	if (searchvalue < 0) //if the value is negative, the space is unallocated.
 	{
-		printbold(s:"unallocated space found");
+		//printbold(s:"unallocated space found");
 		//found =1;
 		
 		
@@ -60,7 +60,7 @@ while (!found)//search loop
 			if (-searchvalue + (arraysize+metadatasize) <= 2)
 			{
 				int acalculator = searchvalue + (arraysize+metadatasize);
-				log(s:"leftover space too small to use, adding it to current allocation - pointer: ", i:currentsearch, s:"  amount: ", i:acalculator);
+				//log(s:"leftover space too small to use, adding it to current allocation - pointer: ", i:currentsearch, s:"  amount: ", i:acalculator);
 				arraysize += acalculator;
 				found = 1;
 			}
@@ -80,14 +80,14 @@ int metapointer;
 {
 	case 1:*/
 	metapointer = currentsearch;/*+metadatasize;*/
-	printbold(s:"f1 point loc - ", i:metapointer);
+	//printbold(s:"f1 point loc - ", i:metapointer);
 	if(-searchvalue != arraysize)
 	{
 	searchvalue += arraysize+METADATASIZE;
 	heap[currentsearch + arraysize+METADATASIZE] = searchvalue;
 	}
 	heap[metapointer] = arraysize;
-	printbold(s:"final loc: ", i:metapointer+metadatasize);
+	//printbold(s:"final loc: ", i:metapointer+metadatasize);
 	return metapointer+METADATASIZE;
 /*
 	case 2:
