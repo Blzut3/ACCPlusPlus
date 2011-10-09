@@ -18,22 +18,22 @@ int searchvalue;
 int blankarea;
 int found = 0;
 int currentsearch = 0;
-while (!found)//search loop
-{
-	if (!Malloc_FirstLoad)
+
+	/*if (!Malloc_FirstLoad)
 	{
 		heap[0] = -MAXALLOCATIONSIZE;
 		Malloc_FirstLoad = 1;
-		//found =1;
-		//break;
-	}
+	}*/
+while (!found)//search loop
+{
+
 	searchvalue = heap[currentsearch];
 	printbold(s:"memcheck - ", i:currentsearch, s:"   ===  sv: ", i:searchvalue);
-/*	if (searchvalue == 0)
+	if (searchvalue == 0)
 	{
-		found = 2;
-		break;
-	}*/
+		heap[currentsearch] = -MAXALLOCATIONSIZE;
+		searchvalue = heap[currentsearch];
+	}
 	if (searchvalue > 0) //if the memory block is allocated
 	{
 	printbold(s:"mem block allocated - p: ",i:currentsearch, s: "  [value: ", i:searchvalue);
@@ -57,7 +57,7 @@ while (!found)//search loop
 		}
 		else if(-searchvalue >= arraysize+metadatasize)
 		{
-			if (searchvalue + (arraysize+metadatasize) <= 2)
+			if (-searchvalue + (arraysize+metadatasize) <= 2)
 			{
 				int acalculator = searchvalue + (arraysize+metadatasize);
 				log(s:"leftover space too small to use, adding it to current allocation - pointer: ", i:currentsearch, s:"  amount: ", i:acalculator);
