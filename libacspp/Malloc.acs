@@ -112,6 +112,19 @@ function str M_GetValue(int pointer, int location)
 {
 	return heap[pointer+location];
 }
+
+function int M_AddValue(int pointer, int location, int value)
+{
+		heap[pointer+location] += value;
+		return value;
+}
+
+function int M_SubValue(int pointer, int location, int value)
+{
+	heap[pointer+location] -= value;
+	return value;
+}
+
 function void free(int codeptr)
 {
 		heap[(codeptr-1)] *= -1; //the requested memory block's metadata is reset to available.	
