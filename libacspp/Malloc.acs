@@ -48,20 +48,20 @@ while (!found)//search loop
 		
 		if (-searchvalue < arraysize+METADATASIZE)//error checking for too small allocation space.
 		{
-			currentsearch += -(searchvalue) + METADATASIZE;
-		}
+			currentsearch += -(searchvalue) + METADATASIZE; //if it's too small, increase the search location by the 
+		}													//positive integer value of searchvalue
 		
-		else if(-searchvalue == arraysize+METADATASIZE)
+		else if(-searchvalue == arraysize+METADATASIZE) //if the unallocated size is the same as searchvalue
 		{
-			found = 1;
+			found = 1; //this just tells the loop to stop.
 		}
-		else if(-searchvalue >= arraysize+metadatasize)
+		else if(-searchvalue >= arraysize+metadatasize) //if the unallocated size is larger than the requested allocation
 		{
-			if (-searchvalue + (arraysize+metadatasize) <= 2)
+			if (-searchvalue + (arraysize+metadatasize) <= 2) //if the unallocated size is only bigger by a certain amount.
 			{
 				int acalculator = searchvalue + (arraysize+metadatasize);
 				//log(s:"leftover space too small to use, adding it to current allocation - pointer: ", i:currentsearch, s:"  amount: ", i:acalculator);
-				arraysize += acalculator;
+				arraysize += acalculator; //add it to the requested allocation size.
 				found = 1;
 			}
 			else
@@ -79,9 +79,9 @@ int metapointer;
 /*switch (found)
 {
 	case 1:*/
-	metapointer = currentsearch;/*+metadatasize;*/
+	metapointer = currentsearch;/*+metadatasize;*/ //set the current location to store this allocation
 	//printbold(s:"f1 point loc - ", i:metapointer);
-	if(-searchvalue != arraysize)
+	if(-searchvalue != arraysize) 
 	{
 	searchvalue += arraysize+METADATASIZE;
 	heap[currentsearch + arraysize+METADATASIZE] = searchvalue;
@@ -123,6 +123,29 @@ function int M_SubValue(int pointer, int location, int value)
 {
 	heap[pointer+location] -= value;
 	return value;
+}
+
+function int M_MemCpy(int sourcepointer, int destinationpointer);
+{
+	if (!destinationpointer)
+	{
+		destinationpointer = malloc(heap[sourcepointer-1]);
+	}
+	
+	for (int acounter = 0; acounter < heap[sourcepointer-1]; acounter++)
+	{
+		if(acounter > heap[destinationpointer-1])
+		{
+			return destinationpointer;
+		}
+		else
+		{
+			heap[destinationpointer+acounter] = heap[sourcepointer+acounter]
+		}
+	}
+	return destinationpointer; //memory successfully copied.
+	
+	
 }
 
 function void free(int codeptr)
