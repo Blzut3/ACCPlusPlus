@@ -272,6 +272,7 @@ struct Assembler::Script
 		short	args;
 		string	address;
 		short	varCount;
+		string	name;
 };
 
 struct Assembler::StringTableObject
@@ -352,7 +353,7 @@ int Assembler::Constant::Resolve(const Assembler *assembler) const
 
 // Assembler -------------------------------------------------------------------
 
-Assembler::Assembler()
+Assembler::Assembler() : namedScriptIndex(0)
 {
 	code[CODE_TAIL] = code[CODE_HEAD] = new ByteCode();
 }
@@ -499,6 +500,7 @@ std::string Assembler::Assemble(Scanner &sc)
 		char chunkHeader[8] = {'S','P','T','R',0,0,0,0};
 		if(scripts.size() > 0)
 		{
+			StringTable scriptNames;
 			unsigned int numScriptsWithVarCount = 0;
 			unsigned int numScriptsWithFlags = 0;
 			WriteLittleLong(chunkHeader+4, scripts.size()*8);
@@ -517,6 +519,12 @@ std::string Assembler::Assemble(Scanner &sc)
 					numScriptsWithFlags++;
 				if(iter->varCount != 20)
 					numScriptsWithVarCount++;
+				if(iter->number < 0)
+				{
+					StringTableObject strObj;
+					strObj.str = iter->name;
+					scriptNames.push_back(strObj);
+				}
 			}
 
 			if(numScriptsWithFlags > 0)
@@ -547,6 +555,15 @@ std::string Assembler::Assemble(Scanner &sc)
 					char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->varCount)};
 					out.write(data, 4);
 				}
+			}
+
+			if(namedScriptIndex > 0)
+			{
+				memcpy(chunkHeader, "SNAM", 4);
+				unsigned int strPointersSize = 4*scriptNames.size();
+				WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(scriptNames, 4+strPointersSize));
+				out.write(chunkHeader, 8);
+				WriteStringTable(out, scriptNames);
 			}
 		}
 
@@ -1210,13 +1227,27 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 {
 	bool warnHexenFlags = false;
 	bool warnHexenVarCount = false;
+	bool warnHexenNamedScripts = false;
 	do
 	{
 		Script script;
-		sc.MustGetToken(TK_IntConst);
-		script.number = sc->number;
-		if(script.number > 999)
-			sc.ScriptMessage(Scanner::ERROR, "Script %d out of range.", script.number);
+		if(sc.CheckToken(TK_StringConst))
+		{
+			if(!warnHexenNamedScripts && g_format == FORMAT_HEXEN)
+			{
+				Print(ML_WARNING, "Named scripts are not supported by Hexen compatible scripts. Scripts will be ignored.");
+				warnHexenNamedScripts = true;
+			}
+			script.number = -(++namedScriptIndex);
+			script.name = sc->str;
+		}
+		else
+		{
+			sc.MustGetToken(TK_IntConst);
+			script.number = sc->number;
+			if(script.number > 32767 || (g_format == FORMAT_HEXEN && script.number > 999))
+				sc.ScriptMessage(Scanner::ERROR, "Script %d out of range.", script.number);
+		}
 		sc.MustGetToken(TK_IntConst);
 		script.type = sc->number;
 		sc.MustGetToken(TK_IntConst);
@@ -1249,6 +1280,8 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 			script.flags |= 1<<(sc->number-1);
 		}
 
+		if(script.number < 0 && g_format == FORMAT_HEXEN)
+			continue;
 		scripts.push_back(script);
 	}
 	while(sc.CheckToken(','));

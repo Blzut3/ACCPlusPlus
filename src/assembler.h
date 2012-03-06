@@ -108,6 +108,7 @@ class Assembler
 		std::map<unsigned short, std::string> mapVariableNames; // Arrays and Variables.
 		std::list<Script>		scripts;
 		StringTable				stringTable;
+		unsigned short			namedScriptIndex;
 
 	private:
 		struct Instruction;
