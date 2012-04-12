@@ -68,7 +68,7 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 	// If the file is "-" read from stdin
 	if(strcmp(filename, "-") == 0)
 	{
-		stringstream tmp(stringstream::out);
+		stringstream tmp(stringstream::out|stringstream::binary);
 		char buffer[1024];
 		streamsize inSize = 0;
 		while(true)
@@ -78,9 +78,10 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 				break;
 			tmp.write(buffer, strlen(buffer));
 		}
-		char* inBuffer = new char[tmp.str().length()+1];
+		size = tmp.tellp();
+		char* inBuffer = new char[size+1];
 		strcpy(inBuffer, tmp.str().c_str());
-		inBuffer[tmp.str().length()] = 0;
+		inBuffer[size] = 0;
 		return inBuffer;
 	}
 
