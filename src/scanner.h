@@ -60,6 +60,7 @@ enum
 	TK_AndEq,			// &=
 	TK_OrEq,			// |=
 	TK_XorEq,			// ^=
+	TK_Ellipsis,		// ...
 
 	TK_NumSpecialTokens,
 
@@ -103,7 +104,7 @@ class Scanner
 		bool			GetNextString();
 		bool			GetNextToken(bool expandState=true);
 		void			MustGetToken(char token);
-		void			Rewind(); /// Only can rewind one step.z
+		void			Rewind(); /// Only can rewind one step.
 		void			ScriptMessage(MessageLevel level, const char* error, ...) const;
 		void			SetScriptIdentifier(const SCString &ident) { scriptIdentifier = ident; }
 		/**
