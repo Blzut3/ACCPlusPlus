@@ -119,16 +119,14 @@ bool ExpressionNode::CheckAssignment() const
 void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) const
 {
 	TypeRef argumentTypes[2];
-	bool writeEndLabel = endLabel.empty();
-	if(writeEndLabel)
-		endLabel = GetJumpPoint();
+	bool writeEndLabel = false;
 
 	// [BL] Debug code to give a visual dump of the tree.
 #if 0
 	int level = 1;
 	for(const ExpressionNode *tmp=this;tmp->parent != NULL;tmp = tmp->parent, level++);
 	const Type *tmpType = GetType();
-	Print(ML_NOTICE, "%s%s (%s)", string(level, '\t').c_str(), op->instruction, tmpType ? tmpType->GetName().c_str() : "");
+	Print(ML_NOTICE, "%s%s (%s) @ %d", string(level, '\t').c_str(), op->instruction, tmpType ? tmpType->GetName().c_str() : "", op->density);
 #endif
 
 	// Check if we have a value or term to push (left)
@@ -154,17 +152,24 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	}
 
 	// Short
-	if(op->token == TK_AndAnd)
-		out << "dup\nifnotgoto " << endLabel << "\n";
-	else if(op->token == TK_OrOr)
-		out << "dup\nifgoto " << endLabel << "\n";
+	if(op->token == TK_AndAnd || op->token == TK_OrOr)
+	{
+		writeEndLabel = true;
+		if(endLabel.empty())
+			endLabel = GetJumpPoint();
+
+		if(op->token == TK_AndAnd)
+			out << "dup\nifnotgoto " << endLabel << "\n";
+		else if(op->token == TK_OrOr)
+			out << "dup\nifgoto " << endLabel << "\n";
+	}
 
 	if(op->operands > 1)
 	{
 		if(op->operands == 3) // Ternary
 		{
 			string elsePoint = GetJumpPoint();
-			string endPoint = writeEndLabel ? endLabel : GetJumpPoint();
+			string endPoint = GetJumpPoint();
 
 			out << op->instruction << " " << elsePoint << "\n";
 			if(term[1] != NULL)
@@ -187,17 +192,24 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	// Print the instruction
 	if(op->token != '\0')// && op->instruction[0] != '\0')
 	{
-		if(CheckAssignment())
-		{
-			// Check to see if we're doing a multiple assignment.
-			if(parent != NULL && parent->CheckAssignment())
-				out << "dup\n";
-			out << symbol->AssignSymbol();
-		}
-
 		const Function *function = argumentTypes[0].GetType()->LookupFunction(FunctionPrototype(op->function, op->operands-1, argumentTypes+1));
 		if(!function && argumentTypes[0].GetType()->IsPrimitive() && (op->operands <= 1 || argumentTypes[1].GetType()->IsPrimitive()))
-			out << op->instruction << "\n";
+		{
+			if(CheckAssignment())
+			{
+				// Check to see if we're doing a multiple assignment.
+				if(parent != NULL && parent->CheckAssignment())
+					out << "dup\n";
+				out << symbol->AssignSymbol() << "\n";
+			}
+			else
+			{
+				// Handle variable inc/mul/etc assignments in code instead of codegen.
+				if(op->instruction[0] == 0)
+					Print(ML_ERROR, "Function %s is undefined for primitive type %s.", op->function, argumentTypes[0].GetType()->GetName().c_str());
+				out << op->instruction << "\n";
+			}
+		}
 		else // TODO: Stuff
 			out << "callfunc\n";
 	}
@@ -342,19 +354,26 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 						}
 						else
 						{
-							// We need to relink our tree to fit the new node.
-							ExpressionNode *newRoot = new ExpressionNode(root->parent);
-							if(root->parent != NULL)
+							// Go up the tree to find where we can insert this operation
+							ExpressionNode *floatCheck = thisNode;
+							ExpressionNode **floatRoot = &thisNode->parent;
+							bool rightSide = *floatRoot ? (*floatRoot)->term[1] == floatCheck : false;
+							while(*floatRoot && operators[i].density > (*floatRoot)->op->density)
 							{
-								// Figure out if we were on the left or right side.
-								root->parent->term[root->parent->term[1] == root ? 1 : 0] = newRoot;
+								floatCheck = *floatRoot;
+								floatRoot = &(*floatRoot)->parent;
+								rightSide = *floatRoot ? (*floatRoot)->term[1] == floatCheck : false;
 							}
-							root->parent = newRoot;
-							newRoot->term[0] = root;
+
+							// We need to relink our tree to fit the new node.
+							ExpressionNode *newRoot = new ExpressionNode(*floatRoot);
+							if(*floatRoot != NULL)
+								(*floatRoot)->term[rightSide] = newRoot;
+							floatCheck->parent = newRoot;
+							newRoot->term[0] = floatCheck;
 							newRoot->term[1] = new ExpressionNode(newRoot);
 							newRoot->op = &operators[i];
 							ParseExpression(compiler, sc, out, newRoot->term[1], operators[i].density);
-							root = newRoot;
 						}
 						break;
 					}

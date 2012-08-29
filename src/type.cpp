@@ -37,7 +37,7 @@ Type::Type(const string &name, const Type *parent) : parent(parent), status(FORW
 
 const Function *Type::LookupFunction(const FunctionPrototype &function) const
 {
-#if 1
+#if 0
 	string argumentProtocol;
 	for(unsigned int i = 0;i < function.GetArgCount();++i)
 	{
