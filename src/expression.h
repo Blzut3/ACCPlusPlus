@@ -59,6 +59,7 @@ class ExpressionNode
 
 		const ExpressionOperator	*op;
 		ExpressionNode				*term[3];
+		ExpressionNode*				*args;
 		ExpressionNode				*parent;
 
 		ValueType					type;

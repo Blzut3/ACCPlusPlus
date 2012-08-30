@@ -27,6 +27,7 @@
 
 #include "type.h"
 #include "main.h"
+#include <cassert>
 #include <sstream>
 
 using namespace std;
@@ -158,6 +159,15 @@ string Symbol::AssignSymbol() const
 	ss << instructions[scope];
 	ss << " ";
 	ss << local;
+	return ss.str();
+}
+
+string Symbol::CallFunction() const
+{
+	assert(IsFunction());
+
+	stringstream ss;
+	ss << "call " << local;
 	return ss.str();
 }
 

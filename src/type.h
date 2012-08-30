@@ -101,6 +101,7 @@ class Function
 		Function(const TypeRef &returnType, const FunctionPrototype &function);
 
 		bool			CheckPrototype(const FunctionPrototype &function) const;
+		const FunctionPrototype &GetPrototype() const { return prototype; }
 		const TypeRef	&GetReturnType() const { return returnType; }
 
 	protected:
@@ -153,7 +154,10 @@ class Symbol
 		Symbol(unsigned int local, const std::string &name, const Function *func);
 
 		std::string		AssignSymbol() const;
+		std::string		CallFunction() const;
+		const Function *GetFunction() const { return func; }
 		unsigned int	GetLocal() const { return local; }
+		const std::string &GetName() const { return name; }
 		const Type		*GetType() const { return isFunction ? func->GetReturnType().GetType() : type.GetType(); }
 		bool			IsArray() const { return !IsFunction() && scope >= MAPARRAY; }
 		bool			IsFunction() const { return isFunction; }

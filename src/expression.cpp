@@ -31,6 +31,7 @@
 #include "type.h"
 #include "main.h"
 
+#include <cassert>
 #include <cstdio>
 #include <sstream>
 
@@ -95,6 +96,7 @@ static const struct ExpressionOperator
 ExpressionNode::ExpressionNode(ExpressionNode *parent) : op(&operators[0]), parent(parent), type(CONSTANT), classType(NULL)
 {
 	term[0] = term[1] = term[2] = NULL;
+	args = NULL;
 }
 
 ExpressionNode::~ExpressionNode()
@@ -103,6 +105,16 @@ ExpressionNode::~ExpressionNode()
 	{
 		if(term[i] != NULL)
 			delete term[i];
+	}
+
+	if(args)
+	{
+		assert(symbol->IsFunction());
+
+		unsigned int numArgs = symbol->GetFunction()->GetPrototype().GetArgCount();
+		for(unsigned int i = 0;i < numArgs;++i)
+			delete args[i];
+		delete[] args;
 	}
 }
 
@@ -139,7 +151,18 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 			// On an assignment operation we'll put the instruction after the
 			// expression is evaluated.
 			if(!CheckAssignment())
-				out << symbol->PushSymbol() << "\n";
+			{
+				if(!symbol->IsFunction())
+					out << symbol->PushSymbol() << "\n";
+				else
+				{
+					// Evaluate arguments left to right and then call the function.
+					const FunctionPrototype &prototype = symbol->GetFunction()->GetPrototype();
+					for(unsigned int i = 0;i < prototype.GetArgCount();++i)
+						args[i]->DumpExpression(out, endLabel);
+					out << symbol->CallFunction() << "\n";
+				}
+			}
 		}
 		else
 			out << "pushnumber " << identifier << "\n";
@@ -319,6 +342,25 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 					}
 					else
 						sc.ScriptMessage(Scanner::ERROR, "Array subscript operator not yet supported.");
+				}
+				else if(sc.CheckToken('('))
+				{
+					if(symbol->IsFunction())
+					{
+						const FunctionPrototype &prototype = symbol->GetFunction()->GetPrototype();
+						thisNode->args = new ExpressionNode*[prototype.GetArgCount()];
+						for(unsigned int i = 0;i < prototype.GetArgCount();++i)
+						{
+							if(i != 0)
+								sc.MustGetToken(',');
+
+							thisNode->args[i] = new ExpressionNode(NULL);
+							ParseExpression(compiler, sc, out, thisNode->args[i]);
+						}
+						sc.MustGetToken(')');
+					}
+					else
+						sc.ScriptMessage(Scanner::ERROR, "Symbol '%s' is not a function.", symbol->GetName().c_str());
 				}
 			}
 			else

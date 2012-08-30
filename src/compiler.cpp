@@ -42,6 +42,10 @@ Compiler::Compiler() : out(ios_base::out), currentScope(0)
 	symbolTable.insert(pair<string, Symbol>("someVar", Symbol(1, Symbol::GLOBAL, "someVar", types->GetType(TypeHierarchy::FIXED))));
 	symbolTable.insert(pair<string, Symbol>("someVar2", Symbol(1, Symbol::LOCAL, "someVar2", types->GetType(TypeHierarchy::FIXED))));
 	symbolTable.insert(pair<string, Symbol>("someArray", Symbol(1, Symbol::MAPARRAY, "someArray", types->GetType(TypeHierarchy::INT))));
+
+	static const TypeRef ftypes[2] = {types->GetType(TypeHierarchy::INT), types->GetType(TypeHierarchy::INT)};
+	Function *function = new Function(types->GetType(TypeHierarchy::FIXED), FunctionPrototype("testFunction", 2, ftypes));
+	symbolTable.insert(pair<string, Symbol>("testFunction", Symbol(1, "testFunction", function)));
 }
 
 Compiler::~Compiler()
