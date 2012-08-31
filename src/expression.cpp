@@ -228,7 +228,7 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 			else
 			{
 				// Handle variable inc/mul/etc assignments in code instead of codegen.
-				if(op->instruction[0] == 0)
+				if(op->instruction[0] == 0 || argumentTypes[0] != argumentTypes[1])
 					Print(ML_ERROR, "Function %s is undefined for primitive type %s.", op->function, argumentTypes[0].GetType()->GetName().c_str());
 				out << op->instruction << "\n";
 			}

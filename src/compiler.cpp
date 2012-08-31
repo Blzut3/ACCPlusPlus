@@ -27,10 +27,12 @@
 
 #include "compiler.h"
 #include "expression.h"
+#include "main.h"
 #include "scanner.h"
 #include "type.h"
 
 #include <cstdio>
+#include <iostream>
 #include <sstream>
 
 using namespace std;
@@ -38,14 +40,6 @@ using namespace std;
 Compiler::Compiler() : out(ios_base::out), currentScope(0)
 {
 	types = new TypeHierarchy();
-	// Test symbol
-	symbolTable.insert(pair<string, Symbol>("someVar", Symbol(1, Symbol::GLOBAL, "someVar", types->GetType(TypeHierarchy::FIXED))));
-	symbolTable.insert(pair<string, Symbol>("someVar2", Symbol(1, Symbol::LOCAL, "someVar2", types->GetType(TypeHierarchy::FIXED))));
-	symbolTable.insert(pair<string, Symbol>("someArray", Symbol(1, Symbol::MAPARRAY, "someArray", types->GetType(TypeHierarchy::INT))));
-
-	static const TypeRef ftypes[2] = {types->GetType(TypeHierarchy::INT), types->GetType(TypeHierarchy::INT)};
-	Function *function = new Function(types->GetType(TypeHierarchy::FIXED), FunctionPrototype("testFunction", 2, ftypes));
-	symbolTable.insert(pair<string, Symbol>("testFunction", Symbol(1, "testFunction", function)));
 }
 
 Compiler::~Compiler()
@@ -59,7 +53,7 @@ std::string Compiler::Compile(const string &in)
 
 	return Compile(sc);
 }
-#include <iostream>
+
 std::string Compiler::Compile(Scanner &sc)
 {
 	// Clear
@@ -72,6 +66,8 @@ std::string Compiler::Compile(Scanner &sc)
 			if(sc->str.compare("asm") == 0)
 			{
 				out << ParseAssemblyBlock(sc);
+
+				continue;
 			}
 			else if(sc->str.compare("class") == 0)
 			{
@@ -113,21 +109,14 @@ std::string Compiler::Compile(Scanner &sc)
 					else
 						sc.ScriptMessage(Scanner::ERROR, "Expected member visibility (public/protected/private).");
 				}
+
+				continue;
 			}
 			else
-			{
 				sc.Rewind();
-				ExpressionNode *node = ExpressionNode::ParseExpression(*this, sc, out);
-				node->DumpExpression(out);
-				delete node;
-			}
 		}
-		else
-		{
-			ExpressionNode *node = ExpressionNode::ParseExpression(*this, sc, out);
-			node->DumpExpression(out);
-			delete node;
-		}
+
+		out << ParseScript(sc);
 	}
 	
 
@@ -200,6 +189,50 @@ std::string Compiler::ParseAssemblyBlock(Scanner &sc)
 			levelCounter++;
 	}
 	while(sc.TokensLeft());
+
+	return out.str();
+}
+
+string Compiler::ParseScript(Scanner &sc)
+{
+	unsigned int localVar = 0;
+	Symbol *localSymbol;
+
+	stringstream out;
+
+	sc.MustGetToken('{');
+	while(!sc.CheckToken('}'))
+	{
+		bool assignLocal = false;
+
+		// Variable declaration
+		if(sc.CheckToken(TK_Identifier))
+		{
+			const Type *varType = types->GetType(sc->str);
+			if(varType)
+			{
+				sc.MustGetToken(TK_Identifier);
+				symbolTable.insert(pair<string, Symbol>(sc->str, Symbol(localVar++, Symbol::LOCAL, sc->str, varType)));
+				assignLocal = true;
+				localSymbol = FindSymbol(sc->str);
+				if(!sc.CheckToken('='))
+				{
+					sc.MustGetToken(';');
+					continue;
+				}
+			}
+			else
+				sc.Rewind();
+		}
+
+		ExpressionNode *node = ExpressionNode::ParseExpression(*this, sc, out);
+		node->DumpExpression(out);
+		delete node;
+		sc.MustGetToken(';');
+
+		if(assignLocal)
+			out << localSymbol->AssignSymbol() << "\n";
+	}
 
 	return out.str();
 }

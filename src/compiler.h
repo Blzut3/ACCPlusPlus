@@ -57,6 +57,7 @@ class Compiler
 	protected:
 		void		DumpStringTable();
 		std::string	ParseAssemblyBlock(Scanner &sc);
+		std::string	ParseScript(Scanner &sc);
 		void		PopScope();
 		void		PushScope();
 

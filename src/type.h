@@ -83,7 +83,8 @@ class TypeRef
 class FunctionPrototype
 {
 	public:
-		FunctionPrototype(std::string name, unsigned int argc, const TypeRef* argt) : name(name), argc(argc), argt(argt) {}
+		FunctionPrototype(std::string name, unsigned int argc, const TypeRef* argt);
+		~FunctionPrototype();
 
 		unsigned int		GetArgCount() const { return argc; }
 		const TypeRef		&GetArgType(unsigned int i) const { return argt[i]; }
@@ -151,7 +152,7 @@ class Symbol
 		};
 
 		Symbol(unsigned int local, Scope scope, const std::string &name, const TypeRef &type);
-		Symbol(unsigned int local, const std::string &name, const Function *func);
+		Symbol(unsigned int local, const Function *func);
 
 		std::string		AssignSymbol() const;
 		std::string		CallFunction() const;

@@ -113,6 +113,19 @@ const Type *TypeHierarchy::GetType(const string &name) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
+FunctionPrototype::FunctionPrototype(std::string name, unsigned int argc, const TypeRef* argt) : name(name), argc(argc)
+{
+	TypeRef *paramTypes = new TypeRef[argc];
+	for(unsigned int i = 0;i < argc;++i)
+		paramTypes[i] = argt[i];
+	this->argt = paramTypes;
+}
+
+FunctionPrototype::~FunctionPrototype()
+{
+	delete[] argt;
+}
+
 bool FunctionPrototype::operator==(const FunctionPrototype &other) const
 {
 	if(GetArgCount() != other.GetArgCount())
@@ -146,8 +159,8 @@ Symbol::Symbol(unsigned int local, Scope scope, const std::string &name, const T
 {
 }
 
-Symbol::Symbol(unsigned int local, const std::string &name, const Function *func) :
-	name(name), isFunction(true), scope(GLOBAL), local(local), index(0),
+Symbol::Symbol(unsigned int local, const Function *func) :
+	name(func->GetPrototype().GetName()), isFunction(true), scope(GLOBAL), local(local), index(0),
 	type(NULL), func(func)
 {
 }
