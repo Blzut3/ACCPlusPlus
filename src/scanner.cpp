@@ -608,10 +608,12 @@ void Scanner::Rewind()
 	needNext = false;
 	nextState = state;
 	state = prevState;
-	scanPos = state.scanPos;
+	scanPos = prevState.scanPos;
 
 	line = prevState.tokenLine;
+	lineStart = scanPos - prevState.tokenLinePosition;
 	logicalPosition = scanPos;
+	CheckForWhitespace();
 }
 
 void Scanner::ScriptMessage(MessageLevel level, const char* error, ...) const
