@@ -67,9 +67,6 @@ class ExpressionNode
 		int							value;
 		std::string					identifier;
 		Symbol						*symbol;
-
-		static unsigned int		nextJumpPoint;
-		static std::string		GetJumpPoint();
 };
 
 #endif /* __EXPRESSION_H__ */

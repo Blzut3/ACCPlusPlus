@@ -27,6 +27,7 @@
 
 #include "compiler.h"
 #include "expression.h"
+#include "labelgen.h"
 #include "scanner.h"
 #include "type.h"
 #include "main.h"
@@ -37,7 +38,7 @@
 
 using namespace std;
 
-unsigned int ExpressionNode::nextJumpPoint = 0;
+static LabelGen expressionLabel("Expr");
 
 static const struct ExpressionOperator
 {
@@ -179,7 +180,7 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	{
 		writeEndLabel = true;
 		if(endLabel.empty())
-			endLabel = GetJumpPoint();
+			endLabel = expressionLabel.Generate();
 
 		if(op->token == TK_AndAnd)
 			out << "dup\nifnotgoto " << endLabel << "\n";
@@ -191,8 +192,8 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	{
 		if(op->operands == 3) // Ternary
 		{
-			string elsePoint = GetJumpPoint();
-			string endPoint = GetJumpPoint();
+			string elsePoint = expressionLabel.Generate();
+			string endPoint = expressionLabel.Generate();
 
 			out << op->instruction << " " << elsePoint << "\n";
 			if(term[1] != NULL)
@@ -257,13 +258,6 @@ const Type *ExpressionNode::GetType() const
 	if(isOp)
 		function = argumentTypes[0].GetType()->LookupFunction(FunctionPrototype(op->function, op->operands-1, argumentTypes+1));
 	return function ? function->GetReturnType().GetType() : argumentTypes[0].GetType();
-}
-
-string ExpressionNode::GetJumpPoint()
-{
-	char pointName[14];
-	sprintf(pointName, "Expr%09X", nextJumpPoint++);
-	return pointName;
 }
 
 ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc, stringstream &out, ExpressionNode *root, unsigned char opLevel)

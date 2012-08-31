@@ -7,6 +7,7 @@ add_executable(accpp
 	compiler.cpp
 	disassembler.cpp
 	expression.cpp
+	labelgen.cpp
 	main.cpp
 	preprocessor.cpp
 	scanner.cpp
