@@ -63,21 +63,21 @@ std::string Compiler::Compile(Scanner &sc)
 	{
 		if(sc.CheckToken(TK_Identifier))
 		{
-			if(sc->str.compare("asm") == 0)
+			if(string((const char*)sc->str).compare("asm") == 0)
 			{
 				out << ParseAssemblyBlock(sc);
 
 				continue;
 			}
-			else if(sc->str.compare("class") == 0)
+			else if(string((const char*)sc->str).compare("class") == 0)
 			{
 				const Type *parent = NULL;
 				sc.MustGetToken(TK_Identifier);
-				string newClassName(sc->str);
+				string newClassName(string((const char*)sc->str));
 				if(sc.CheckToken(':'))
 				{
 					sc.MustGetToken(TK_Identifier);
-					parent = types->GetType(sc->str);
+					parent = types->GetType(string((const char*)sc->str));
 					if(!parent || parent->IsPrimitive() || parent->IsForwardDeclared())
 						sc.ScriptMessage(Scanner::ERROR, "Attempt to extend an incomplete type.");
 				}
@@ -88,18 +88,18 @@ std::string Compiler::Compile(Scanner &sc)
 					bool asmFunction = false;
 
 					sc.MustGetToken(TK_Identifier);
-					if(sc->str.compare("asm") == 0)
+					if(string((const char*)sc->str).compare("asm") == 0)
 					{
 						asmFunction = true;
 						sc.MustGetToken(TK_Identifier);
 					}
 
-					if(sc->str.compare("public") == 0 || sc->str.compare("protected") == 0 || sc->str.compare("private") == 0)
+					if(string((const char*)sc->str).compare("public") == 0 || string((const char*)sc->str).compare("protected") == 0 || string((const char*)sc->str).compare("private") == 0)
 					{
 						sc.MustGetToken(TK_Identifier);
-						const Type *retType = types->GetType(sc->str);
+						const Type *retType = types->GetType(string((const char*)sc->str));
 						sc.MustGetToken(TK_Identifier);
-						string functionName(sc->str);
+						string functionName(string((const char*)sc->str));
 						sc.MustGetToken('(');
 						while(!sc.CheckToken(')'))
 						{
@@ -133,7 +133,7 @@ void Compiler::DumpStringTable()
 		map<string, string>::const_iterator iter = stringTable.begin();
 		while(iter != stringTable.end())
 		{
-			out << "\t" << iter->second << ": \"" << iter->first << "\"";
+			out << "\t" << iter->second << ": \"" << Scanner::Escape(iter->first.c_str()) << "\"";
 			++iter;
 			if(iter != stringTable.end())
 				out << ",";
@@ -208,13 +208,13 @@ string Compiler::ParseScript(Scanner &sc)
 		// Variable declaration
 		if(sc.CheckToken(TK_Identifier))
 		{
-			const Type *varType = types->GetType(sc->str);
+			const Type *varType = types->GetType(string((const char*)sc->str));
 			if(varType)
 			{
 				sc.MustGetToken(TK_Identifier);
-				symbolTable.insert(pair<string, Symbol>(sc->str, Symbol(localVar++, Symbol::LOCAL, sc->str, varType)));
+				symbolTable.insert(pair<string, Symbol>(string((const char*)sc->str), Symbol(localVar++, Symbol::LOCAL, string((const char*)sc->str), varType)));
 				assignLocal = true;
-				localSymbol = FindSymbol(sc->str);
+				localSymbol = FindSymbol(string((const char*)sc->str));
 				if(!sc.CheckToken('='))
 				{
 					sc.MustGetToken(';');

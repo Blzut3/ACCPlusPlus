@@ -3,7 +3,7 @@
 
 // Scanner support file to allow easy translation between frameworks
 
-#if 1
+#if 0
 // STD C++ Library
 
 #include <string>
@@ -38,6 +38,24 @@ inline void SCString_InsertChar(SCString &obj, SCString_Index pos, const char ch
 inline SCString_Index SCString_Len(const SCString &obj) { return obj.Len(); }
 inline SCString_Index SCString_NPos(const SCString &obj) { return -1; }
 inline void SCString_Unescape(SCString &obj, SCString_Index pos, const char chr) { obj = obj.Left(pos) + chr + obj.Mid(pos+2); }
+
+#elif 1
+// ACC++ Library
+
+#include "lib/string.h"
+
+typedef ACCPP::String	SCString;
+typedef int				SCString_Index;
+
+inline SCString &SCString_AppendChar(SCString &obj, const char chr) { return obj += chr; }
+inline int SCString_Compare(const SCString &obj, const char *other) { return obj.Compare(other); }
+inline const char* SCString_GetChars(const SCString &obj) { return obj; }
+inline SCString_Index SCString_IndexOf(const SCString &obj, const char chr, SCString_Index spos) { return obj.IndexOf(chr, spos); }
+inline SCString_Index SCString_IndexOfSeq(const SCString &obj, const SCString &seq, SCString_Index spos) { return obj.IndexOf(seq, spos); }
+inline void SCString_InsertChar(SCString &obj, SCString_Index pos, const char chr) { obj.Insert(pos, SCString(&chr, 1)); }
+inline SCString_Index SCString_Len(const SCString &obj) { return obj.Length(); }
+inline SCString_Index SCString_NPos(const SCString &obj) { return -1; }
+inline void SCString_Unescape(SCString &obj, SCString_Index pos, const char chr) { obj = obj.Substr(0, pos) + chr + obj.Substr(pos+2); }
 
 #endif
 

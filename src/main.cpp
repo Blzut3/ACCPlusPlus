@@ -361,7 +361,7 @@ int main(int argc, char* argv[])
 		if(assemble)
 		{
 			Assembler assembler;
-			outBuffer = assembler.Assemble(outBuffer);
+			outBuffer = assembler.Assemble(ACCPP::String(outBuffer.c_str()));
 		}
 	}
 	WriteFile(outFile, outBuffer.c_str(), outBuffer.length());

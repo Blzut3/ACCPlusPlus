@@ -313,13 +313,13 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 			{
 				thisNode->type = IDENTIFIER;
 				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::STRING);
-				thisNode->identifier = compiler.GetString(sc->str);
+				thisNode->identifier = compiler.GetString(string(sc->str));
 			}
 			else if(sc.CheckToken(TK_Identifier))
 			{
-				Symbol *symbol = compiler.FindSymbol(sc->str);
+				Symbol *symbol = compiler.FindSymbol(string(sc->str));
 				if(symbol == NULL)
-					sc.ScriptMessage(Scanner::ERROR, "Undefined symbol `%s`.", sc->str.c_str());
+					sc.ScriptMessage(Scanner::ERROR, "Undefined symbol `%s`.", sc->str.Chars());
 				thisNode->type = SYMBOL;
 				thisNode->classType = symbol->GetType();
 				thisNode->symbol = symbol;

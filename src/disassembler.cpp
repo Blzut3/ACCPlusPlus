@@ -94,16 +94,16 @@ Disassembler::Disassembler(const char* mnemonicsFile)
 	Scanner sc(mnemonicsData.c_str());
 	while(sc.CheckToken(TK_Identifier))
 	{
-		if(sc->str.compare("mnemonic") == 0 || sc->str.compare("constmnemonic") == 0)
+		if(string((const char*)sc->str).compare("mnemonic") == 0 || string((const char*)sc->str).compare("constmnemonic") == 0)
 		{
-			bool direct = sc->str.compare("constmnemonic") == 0;
+			bool direct = string((const char*)sc->str).compare("constmnemonic") == 0;
 			Instruction instr;
 			unsigned int num;
 
 			sc.MustGetToken(TK_IntConst);
 			num = sc->number;
 			sc.MustGetToken(TK_Identifier);
-			instr.mnemonic = sc->str;
+			instr.mnemonic = string((const char*)sc->str);
 			sc.MustGetToken(',');
 			if(direct)
 			{
@@ -111,7 +111,7 @@ Disassembler::Disassembler(const char* mnemonicsFile)
 				sc.MustGetToken(',');
 			}
 			sc.MustGetToken(TK_StringConst);
-			instr.params = sc->str;
+			instr.params = string((const char*)sc->str);
 
 			mnemonicMap.insert(pair<unsigned int, Instruction>(num, instr));
 		}

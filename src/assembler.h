@@ -28,9 +28,11 @@
 #ifndef __ASSEMBLER_H__
 #define __ASSEMBLER_H__
 
+#include "lib/string.h"
+
 #include <list>
 #include <map>
-#include <string>
+#include <sstream>
 
 class Scanner;
 
@@ -40,8 +42,8 @@ class Assembler
 		Assembler();
 		~Assembler();
 
-		std::string	Assemble(const std::string &in);
-		std::string	Assemble(Scanner &sc);
+		ACCPP::String	Assemble(const ACCPP::String &in);
+		ACCPP::String	Assemble(Scanner &sc);
 
 	protected:
 		class ByteCode;
@@ -60,10 +62,10 @@ class Assembler
 					const ByteCode	*pCode;
 					int				integer;
 				} data;
-				std::string	label;
+				ACCPP::String	label;
 				Type		type;
 			public:
-				Constant(const std::string &str);
+				Constant(const ACCPP::String &str);
 				Constant(const ByteCode *pCode);
 				Constant(int integer=0);
 
@@ -88,7 +90,7 @@ class Assembler
 		void			ParseMnemonic(Scanner &sc, bool direct);
 		void			ParseScriptsDirectory(Scanner &sc);
 		void			ParseStringTable(Scanner &sc);
-		const Constant	*ResolveLabel(const std::string &label) const;
+		const Constant	*ResolveLabel(const ACCPP::String &label) const;
 
 		// Use GetStringTableSize to assign offsets to the string table.
 		static unsigned int	GetStringTableSize(StringTable &table, unsigned int offset);
@@ -101,24 +103,24 @@ class Assembler
 		};
 		ByteCode		*code[2];
 
-		std::list<std::string>	loadImports;
+		std::list<ACCPP::String>	loadImports;
 		std::list<Function>		functions;
 		std::list<MapArray>		mapArrays;
 		std::list<MapVariable>	mapVariables;
-		std::map<unsigned short, std::string> mapVariableNames; // Arrays and Variables.
+		std::map<unsigned short, ACCPP::String> mapVariableNames; // Arrays and Variables.
 		std::list<Script>		scripts;
 		StringTable				stringTable;
 		unsigned short			namedScriptIndex;
 
 	private:
 		struct Instruction;
-		typedef std::map<std::string, Instruction *> InstructionMap;
-		typedef std::map<std::string, Constant> LabelIndex;
+		typedef std::map<ACCPP::String, Instruction *> InstructionMap;
+		typedef std::map<ACCPP::String, Constant> LabelIndex;
 		InstructionMap	instructionMap;
 		LabelIndex		labelIndex;
 
-		static std::string	EncryptString(const std::string &str, unsigned int offset);
-		Instruction			*InstructionByMnemonic(const std::string &name);
+		static ACCPP::String	EncryptString(const ACCPP::String &str, unsigned int offset);
+		Instruction			*InstructionByMnemonic(const ACCPP::String &name);
 };
 
 #endif /* __ASSEMBLER_H__ */
