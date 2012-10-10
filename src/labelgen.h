@@ -28,7 +28,7 @@
 #ifndef __LABELGEN_H__
 #define __LABELGEN_H__
 
-#include <string>
+#include "lib/string.h"
 
 /**
  * Class for generating a sequential sequece of jump labels.
@@ -36,11 +36,11 @@
 class LabelGen
 {
 	public:
-		LabelGen(const std::string &prefix);
+		LabelGen(const ACCPP::String &prefix);
 
-		std::string Generate();
+		ACCPP::String Generate();
 	private:
-		const std::string	prefix;
+		const ACCPP::String	prefix;
 		unsigned int		index;
 };
 

@@ -26,7 +26,6 @@
 */
 
 #include <iostream>
-#include <list>
 #include <fstream>
 #include <sstream>
 #include <cstdarg>
@@ -38,10 +37,13 @@
 #include "compiler.h"
 #include "main.h"
 #include "preprocessor.h"
+#include "lib/linkedlist.h"
+#include "lib/string.h"
 
 using namespace std;
+using namespace ACCPP;
 
-list<string> includeDirs;
+LinkedList<String> includeDirs;
 
 bool g_encryptStrings = false;
 ByteCodeFormat g_format = FORMAT_ZDOOM;
@@ -86,9 +88,9 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 	}
 
 	ifstream in;
-	for(list<string>::const_iterator iter = includeDirs.begin();iter != includeDirs.end();++iter)
+	for(LinkedList<String>::ConstIterator iter = includeDirs.HeadConst();iter.Next();)
 	{
-		in.open((*iter + "/" + filename).c_str(), ios_base::binary|ios_base::in);
+		in.open((*iter + "/" + filename).Chars(), ios_base::binary|ios_base::in);
 		if(in.is_open())
 			break;
 		else
@@ -155,7 +157,7 @@ int main(int argc, char* argv[])
 	bool compile = true;
 	bool assemble = true;
 
-	includeDirs.push_back(".");
+	includeDirs.Push(".");
 
 	Preprocessor preprocessor;
 
@@ -185,12 +187,12 @@ int main(int argc, char* argv[])
 					break;
 				case 'D':
 				{
-					string extDefine(argv[i] + 2);
-					int equals = extDefine.find_first_of('=');
-					if(equals == string::npos)
+					String extDefine(argv[i] + 2);
+					int equals = extDefine.IndexOf('=');
+					if(equals == -1)
 						preprocessor.AddDefine(DefineConstant(extDefine, "", 0, NULL));
 					else
-						preprocessor.AddDefine(DefineConstant(extDefine.substr(0, equals), extDefine.substr(equals+1), 0, NULL));
+						preprocessor.AddDefine(DefineConstant(extDefine.Substr(0, equals), extDefine.Substr(equals+1), 0, NULL));
 					break;
 				}
 				case 'c':
@@ -209,7 +211,7 @@ int main(int argc, char* argv[])
 					break;
 				case 'I':
 					if(argv[i][2] != '\0')
-						includeDirs.push_back(argv[i] + 2);
+						includeDirs.Push(argv[i] + 2);
 					break;
 				case 'v':
 					g_verbose = true;
@@ -308,7 +310,7 @@ int main(int argc, char* argv[])
 		outFile = deleteFile;
 	}
 
-	string outBuffer;
+	String outBuffer;
 	if(disassembleMnemonics)
 	{
 		Disassembler disassembler(disassembleMnemonics);
@@ -340,14 +342,14 @@ int main(int argc, char* argv[])
 
 		if(g_verbose)
 		{
-			if(!preprocessor.GetLibraryName().empty())
-				Print(ML_NOTICE, "Exporting as library \"%s\".", preprocessor.GetLibraryName().c_str());
+			if(!preprocessor.GetLibraryName().IsEmpty())
+				Print(ML_NOTICE, "Exporting as library \"%s\".", preprocessor.GetLibraryName().Chars());
 			if(preprocessor.GetNumImports() > 0)
 			{
-				string* imports = new string[preprocessor.GetNumImports()];
+				String* imports = new String[preprocessor.GetNumImports()];
 				preprocessor.GetImports(imports);
 				for(unsigned int i = 0;i < preprocessor.GetNumImports();i++)
-					Print(ML_NOTICE, "Importing library \"%s\".", imports[i].c_str());
+					Print(ML_NOTICE, "Importing library \"%s\".", imports[i].Chars());
 				delete[] imports;
 			}
 		}
@@ -361,10 +363,10 @@ int main(int argc, char* argv[])
 		if(assemble)
 		{
 			Assembler assembler;
-			outBuffer = assembler.Assemble(ACCPP::String(outBuffer.c_str()));
+			outBuffer = assembler.Assemble(outBuffer);
 		}
 	}
-	WriteFile(outFile, outBuffer.c_str(), outBuffer.length());
+	WriteFile(outFile, outBuffer, outBuffer.Length());
 
 	if(deleteFile != NULL)
 		delete[] deleteFile;

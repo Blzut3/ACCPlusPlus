@@ -26,23 +26,23 @@
 */ 
 
 #include "labelgen.h"
+#include "lib/string.h"
 
-#include <string>
 #include <cassert>
 #include <cstdio>
 
-using namespace std;
+using namespace ACCPP;
 
 #define MAXPREFIX 16
 
-LabelGen::LabelGen(const std::string &prefix) : prefix(prefix), index(0)
+LabelGen::LabelGen(const String &prefix) : prefix(prefix), index(0)
 {
-	assert(prefix.length() < MAXPREFIX);
+	assert(prefix.Length() < MAXPREFIX);
 }
 
-string LabelGen::Generate()
+String LabelGen::Generate()
 {
 	char pointName[MAXPREFIX+10];
-	sprintf(pointName, "%s%09X", prefix.c_str(), index++);
+	sprintf(pointName, "%s%09X", prefix.Chars(), index++);
 	return pointName;
 }

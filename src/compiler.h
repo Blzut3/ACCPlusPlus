@@ -28,7 +28,8 @@
 #ifndef __COMPILER_H__
 #define __COMPILER_H__
 
-#include <string>
+#include "lib/string.h"
+
 #include <sstream>
 #include <map>
 
@@ -44,28 +45,28 @@ class Compiler
 		Compiler();
 		~Compiler();
 
-		std::string	Compile(const std::string &in);
-		std::string	Compile(Scanner &sc);
+		ACCPP::String	Compile(const ACCPP::String &in);
+		ACCPP::String	Compile(Scanner &sc);
 
 		/**
 		 * Returns an assembler tag for the given string.  Creates one if it's
 		 * not already in the table.
 		 */
-		std::string			GetString(const std::string &lookup);
+		ACCPP::String		GetString(const ACCPP::String &lookup);
 		const TypeHierarchy	&GetTypes() const { return *types; }
-		Symbol				*FindSymbol(const std::string &name);
+		Symbol				*FindSymbol(const ACCPP::String &name);
 	protected:
-		void		DumpStringTable();
-		std::string	ParseAssemblyBlock(Scanner &sc);
-		std::string	ParseScript(Scanner &sc);
-		void		PopScope();
-		void		PushScope();
+		void			DumpStringTable();
+		ACCPP::String	ParseAssemblyBlock(Scanner &sc);
+		ACCPP::String	ParseScript(Scanner &sc);
+		void			PopScope();
+		void			PushScope();
 
 		std::stringstream	out;
 
 		unsigned int						currentScope;
-		std::map<std::string, std::string>	stringTable;
-		std::map<std::string, Symbol>		symbolTable;
+		std::map<ACCPP::String, ACCPP::String>	stringTable;
+		std::map<ACCPP::String, Symbol>		symbolTable;
 		TypeHierarchy						*types;
 };
 

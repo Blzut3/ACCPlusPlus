@@ -54,6 +54,7 @@ public:
 	int CompareNoCase(const String &other) const;
 	String Concat(char character) const;
 	String Concat(const String &other) const;
+	String &Erase(int start, int len=-1);
 	int IndexOf(char character, int start=0) const;
 	int IndexOf(const char* str, int start=0) const;
 	void Insert(int pos, const String &other);
@@ -61,6 +62,7 @@ public:
 	int LastIndexOf(char character, int start=-1) const;
 	int LastIndexOf(const char* str, int start=-1) const;
 	inline unsigned int Length() const { return ref->Length(); }
+	String &Replace(int pos, int len, const String &replacement);
 	String Substr(int start, int len=-1) const;
 
 	inline String operator+(char character) const { return Concat(character); }
@@ -75,8 +77,13 @@ public:
 	inline char &operator[](int index) { return ref->data[index]; }
 	inline operator const char*() const { return Chars(); }
 
+	inline bool operator==(const String &other) const { return Compare(other) == 0; }
+	inline bool operator<(const String &other) const { return Compare(other) < 0; }
+	inline bool operator>(const String &other) const { return Compare(other) > 0; }
+
 protected:
 	void CopyString(const char* str, int len=-1);
+	bool FixBounds(int &pos, int &len) const;
 
 private:
 	class StringRef
@@ -97,6 +104,8 @@ private:
 		unsigned int references;
 	} *ref;
 };
+
+unsigned int MakeHash(const String *key, size_t size);
 
 }
 

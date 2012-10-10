@@ -29,23 +29,23 @@
 #define __DISASSEMBLER_H__
 
 #include <map>
-#include <string>
 
 #include "main.h"
+#include "lib/string.h"
 
 class Disassembler
 {
 	public:
 		Disassembler(const char* mnemonicsFile);
 
-		std::string	Disassemble(const char* data, unsigned int size);
+		ACCPP::String	Disassemble(const char* data, unsigned int size);
 
 	protected:
 		struct Instruction
 		{
 			public:
-				std::string	mnemonic;
-				std::string	params;
+				ACCPP::String	mnemonic;
+				ACCPP::String	params;
 		};
 		typedef std::map<unsigned int, Instruction> MnemonicMap;
 

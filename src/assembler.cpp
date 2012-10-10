@@ -28,6 +28,8 @@
 #include "assembler.h"
 #include "main.h"
 #include "scanner.h"
+#include "lib/linkedlist.h"
+#include "lib/string.h"
 
 #include <algorithm>
 #include <cstring>
@@ -300,7 +302,7 @@ struct Assembler::MapArray
 		bool						strings;
 		unsigned int				number;
 		unsigned int				size;
-		list<Assembler::Constant>	values;
+		LinkedList<Assembler::Constant>	values;
 		String						label; // Used for imports.
 };
 
@@ -477,9 +479,9 @@ String Assembler::Assemble(Scanner &sc)
 	{
 		// Write directory.
 		char directoryHeader[4];
-		WriteLittleLong(directoryHeader, scripts.size());
+		WriteLittleLong(directoryHeader, scripts.Size());
 		out.write(directoryHeader, 4);
-		for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
+		for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 		{
 			int number = iter->number + (iter->type*1000);
 			int args = iter->args;
@@ -492,21 +494,21 @@ String Assembler::Assemble(Scanner &sc)
 		}
 
 		// Write strings table.
-		GetStringTableSize(stringTable, static_cast<unsigned int> (out.tellp()) + 4*(stringTable.size()+1));
+		GetStringTableSize(stringTable, static_cast<unsigned int> (out.tellp()) + 4*(stringTable.Size()+1));
 		WriteStringTable(out, stringTable);
 	}
 	else
 	{
 		// Write the Scripts Directory
 		char chunkHeader[8] = {'S','P','T','R',0,0,0,0};
-		if(scripts.size() > 0)
+		if(scripts.Size() > 0)
 		{
 			StringTable scriptNames;
 			unsigned int numScriptsWithVarCount = 0;
 			unsigned int numScriptsWithFlags = 0;
-			WriteLittleLong(chunkHeader+4, scripts.size()*8);
+			WriteLittleLong(chunkHeader+4, scripts.Size()*8);
 			out.write(chunkHeader, 8);
-			for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
+			for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 			{
 				const Constant *address = ResolveLabel(iter->address);
 				if(address == NULL)
@@ -524,7 +526,7 @@ String Assembler::Assemble(Scanner &sc)
 				{
 					StringTableObject strObj;
 					strObj.str = iter->name;
-					scriptNames.push_back(strObj);
+					scriptNames.Push(strObj);
 				}
 			}
 
@@ -533,7 +535,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "SFLG", 4);
 				WriteLittleLong(chunkHeader+4, numScriptsWithFlags*4);
 				out.write(chunkHeader, 8);
-				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
+				for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 				{
 					if(iter->flags == 0)
 						continue;
@@ -548,7 +550,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "SVCT", 4);
 				WriteLittleLong(chunkHeader+4, numScriptsWithVarCount*4);
 				out.write(chunkHeader, 8);
-				for(list<Script>::const_iterator iter = scripts.begin();iter != scripts.end();++iter)
+				for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 				{
 					if(iter->varCount == 20)
 						continue;
@@ -561,7 +563,7 @@ String Assembler::Assemble(Scanner &sc)
 			if(namedScriptIndex > 0)
 			{
 				memcpy(chunkHeader, "SNAM", 4);
-				unsigned int strPointersSize = 4*scriptNames.size();
+				unsigned int strPointersSize = 4*scriptNames.Size();
 				WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(scriptNames, 4+strPointersSize));
 				out.write(chunkHeader, 8);
 				WriteStringTable(out, scriptNames);
@@ -569,9 +571,9 @@ String Assembler::Assemble(Scanner &sc)
 		}
 
 		// String table directory
-		if(stringTable.size() > 0)
+		if(stringTable.Size() > 0)
 		{
-			unsigned int strPointersSize = 4*stringTable.size();
+			unsigned int strPointersSize = 4*stringTable.Size();
 			memcpy(chunkHeader, "STRL", 4);
 			if(g_encryptStrings)
 				chunkHeader[3] = 'E';
@@ -581,26 +583,26 @@ String Assembler::Assemble(Scanner &sc)
 		}
 
 		// Library Imports
-		if(loadImports.size() > 0)
+		if(loadImports.Size() > 0)
 		{
 			unsigned int size = 0;
 			memcpy(chunkHeader, "LOAD", 4);
-			for(list<String>::const_iterator iter = loadImports.begin();iter != loadImports.end();++iter)
+			for(LinkedList<String>::ConstIterator iter(loadImports);iter.Next();)
 				size += iter->Length()+1;
 			WriteLittleLong(chunkHeader+4, size);
 			out.write(chunkHeader, 8);
-			for(list<String>::const_iterator iter = loadImports.begin();iter != loadImports.end();++iter)
+			for(LinkedList<String>::ConstIterator iter(loadImports);iter.Next();)
 				out.write(iter->Chars(), iter->Length()+1);
 		}
 
 		// Functions
-		if(functions.size() > 0)
+		if(functions.Size() > 0)
 		{
 			StringTable functionNames;
 			memcpy(chunkHeader, "FUNC", 4);
-			WriteLittleLong(chunkHeader+4, functions.size()*8);
+			WriteLittleLong(chunkHeader+4, functions.Size()*8);
 			out.write(chunkHeader, 8);
-			for(list<Function>::const_iterator iter = functions.begin();iter != functions.end();++iter)
+			for(LinkedList<Function>::ConstIterator iter(functions);iter.Next();)
 			{
 				const Constant *address = ResolveLabel(iter->address);
 				if(address == NULL)
@@ -610,18 +612,18 @@ String Assembler::Assemble(Scanner &sc)
 				out.write(data, 8);
 				StringTableObject strObj;
 				strObj.str = iter->label;
-				functionNames.push_back(strObj);
+				functionNames.Push(strObj);
 			}
 
 			memcpy(chunkHeader, "FNAM", 4);
-			unsigned int strPointersSize = 4*functionNames.size();
+			unsigned int strPointersSize = 4*functionNames.Size();
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(functionNames, 4+strPointersSize));
 			out.write(chunkHeader, 8);
 			WriteStringTable(out, functionNames);
 		}
 
 		// Map Arrays
-		if(mapArrays.size() > 0)
+		if(mapArrays.Size() > 0)
 		{
 			// We'll need to size the number of imported arrays and normal.
 			unsigned int arrayChunkSizes[2] = {0, 4};
@@ -630,7 +632,7 @@ String Assembler::Assemble(Scanner &sc)
 
 			// To do this we might as well use the loop we use to dump init
 			// data.
-			for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
+			for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 			{
 				if(iter->import)
 				{
@@ -641,7 +643,7 @@ String Assembler::Assemble(Scanner &sc)
 				else
 				{
 					arrayChunkSizes[0] += 8;
-					if(iter->values.size() == 0)
+					if(iter->values.Size() == 0)
 						continue;
 				}
 
@@ -654,7 +656,7 @@ String Assembler::Assemble(Scanner &sc)
 				char* data = new char[(iter->size+1)*4];
 				char* tmp = data+4;
 				WriteLittleLong(data, iter->number);
-				for(list<Constant>::const_iterator citer = iter->values.begin();citer != iter->values.end();++citer)
+				for(LinkedList<Constant>::ConstIterator citer(iter->values);citer.Next();)
 				{
 					WriteLittleLong(tmp, citer->Resolve(this));
 					tmp += 4;
@@ -669,7 +671,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "ARAY", 4);
 				WriteLittleLong(chunkHeader+4, arrayChunkSizes[0]);
 				out.write(chunkHeader, 8);
-				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
+				for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 				{
 					if(iter->import)
 						continue;
@@ -685,7 +687,7 @@ String Assembler::Assemble(Scanner &sc)
 				out.write(chunkHeader, 8);
 				char numArrayImportsOut[4] = {WriteLittleLongDirect(numArrayImports)};
 				out.write(numArrayImportsOut, 4);
-				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
+				for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 				{
 					if(!iter->import)
 						continue;
@@ -700,7 +702,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "ASTR", 4);
 				WriteLittleLong(chunkHeader+4, numStringArrays*4);
 				out.write(chunkHeader, 8);
-				for(list<MapArray>::const_iterator iter = mapArrays.begin();iter != mapArrays.end();++iter)
+				for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 				{
 					if(iter->import || !iter->strings)
 						continue;
@@ -711,7 +713,7 @@ String Assembler::Assemble(Scanner &sc)
 		}
 
 		// Map Variables
-		if(mapArrays.size() > 0)
+		if(mapArrays.Size() > 0)
 		{
 			// Pretty much the same deal as with arrays.
 			unsigned int importChunkSize = 0;
@@ -721,7 +723,7 @@ String Assembler::Assemble(Scanner &sc)
 			unsigned int varStart = 0xFFFFFFFF;
 			unsigned int varEnd = 0;
 
-			for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
+			for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 			{
 				if(iter->import)
 				{
@@ -746,7 +748,7 @@ String Assembler::Assemble(Scanner &sc)
 				out.write(chunkHeader, 8);
 				char* data = new char[varStart];
 				WriteLittleLong(data, varEnd-varStart+1);
-				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
+				for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 				{
 					WriteLittleLong(data+4+(iter->number - varStart), iter->value.Resolve(this));
 				}
@@ -759,7 +761,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "MIMP", 4);
 				WriteLittleLong(chunkHeader+4, importChunkSize);
 				out.write(chunkHeader, 8);
-				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
+				for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 				{
 					if(!iter->import)
 						continue;
@@ -774,7 +776,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "MSTR", 4);
 				WriteLittleLong(chunkHeader+4, numStringVars*4);
 				out.write(chunkHeader, 8);
-				for(list<MapVariable>::const_iterator iter = mapVariables.begin();iter != mapVariables.end();++iter)
+				for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 				{
 					if(iter->import || !iter->isString)
 						continue;
@@ -794,10 +796,10 @@ String Assembler::Assemble(Scanner &sc)
 				map<unsigned short, String>::const_iterator item = mapVariableNames.find(i);
 				if(item != mapVariableNames.end())
 					strObj.str = item->second;
-				mapNameTable.push_back(strObj);
+				mapNameTable.Push(strObj);
 			}
 
-			unsigned int strPointersSize = 4*mapNameTable.size();
+			unsigned int strPointersSize = 4*mapNameTable.Size();
 			memcpy(chunkHeader, "MEXP", 4);
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(mapNameTable, 4+strPointersSize));
 			out.write(chunkHeader, 8);
@@ -840,7 +842,7 @@ unsigned int Assembler::GetByteCodeSize() const
 unsigned int Assembler::GetStringTableSize(StringTable &table, unsigned int offset)
 {
 	unsigned int size = 0;
-	for(StringTable::iterator iter = table.begin();iter != table.end();++iter)
+	for(StringTable::Iterator iter(table);iter.Next();)
 	{
 		iter->offset = offset + size;
 		size += iter->str.Length()+1;
@@ -1030,7 +1032,7 @@ void Assembler::ParseFunctions(Scanner &sc)
 		if(sc.CheckToken(TK_Identifier))
 		{
 			func.label = sc->str;
-			labelIndex.insert(pair<String, Constant>(sc->str, functions.size()));
+			labelIndex.insert(pair<String, Constant>(sc->str, functions.Size()));
 			sc.MustGetToken(':');
 		}
 
@@ -1042,7 +1044,7 @@ void Assembler::ParseFunctions(Scanner &sc)
 		func.hasReturn = sc->number != 0;
 		sc.MustGetToken(TK_Identifier);
 		func.address = sc->str;
-		functions.push_back(func);
+		functions.Push(func);
 	}
 	while(sc.CheckToken(','));
 }
@@ -1055,7 +1057,7 @@ void Assembler::ParseLoad(Scanner &sc)
 	do
 	{
 		sc.MustGetToken(TK_StringConst);
-		loadImports.push_back(sc->str);
+		loadImports.Push(sc->str);
 	}
 	while(sc.CheckToken(','));
 }
@@ -1094,7 +1096,7 @@ void Assembler::ParseMapArrays(Scanner &sc)
 		{
 			do
 			{
-				array.values.push_back(ParseConstant(sc));
+				array.values.Push(ParseConstant(sc));
 			}
 			while(sc.CheckToken(','));
 			sc.MustGetToken('}');
@@ -1106,10 +1108,10 @@ void Assembler::ParseMapArrays(Scanner &sc)
 				else
 					sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
 			}
-			if(array.values.size() != array.size)
-				sc.ScriptMessage(Scanner::ERROR, "Array defined with %d values, but initialized with %d.", array.size, array.values.size());
+			if(array.values.Size() != array.size)
+				sc.ScriptMessage(Scanner::ERROR, "Array defined with %d values, but initialized with %d.", array.size, array.values.Size());
 		}
-		mapArrays.push_back(array);
+		mapArrays.Push(array);
 	}
 	while(sc.CheckToken(','));
 }
@@ -1155,7 +1157,7 @@ void Assembler::ParseMapVariables(Scanner &sc)
 					sc.ScriptMessage(Scanner::ERROR, "Expected keyword \"strings\".");
 			}
 		}
-		mapVariables.push_back(var);
+		mapVariables.Push(var);
 	}
 	while(sc.CheckToken(','));
 }
@@ -1197,7 +1199,7 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	sc.MustGetToken(TK_StringConst);
 	instruction->argFormat = sc->str;
 	bool first = true;
-	for(const char* iter = sc->str;iter != '\0';++iter)
+	for(const char* iter = sc->str;*iter != '\0';++iter)
 	{
 		switch(*iter)
 		{
@@ -1283,7 +1285,7 @@ void Assembler::ParseScriptsDirectory(Scanner &sc)
 
 		if(script.number < 0 && g_format == FORMAT_HEXEN)
 			continue;
-		scripts.push_back(script);
+		scripts.Push(script);
 	}
 	while(sc.CheckToken(','));
 }
@@ -1293,7 +1295,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 	do
 	{
 		String label;
-		unsigned int expectedPosition = stringTable.size();
+		unsigned int expectedPosition = stringTable.Size();
 		if(sc.CheckToken(TK_Identifier))
 		{
 			label = sc->str;
@@ -1305,7 +1307,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 		// way than iterating through all the strings.
 		sc.MustGetToken(TK_StringConst);
 		unsigned int position = 0;
-		for(StringTable::const_iterator iter = stringTable.begin();iter != stringTable.end();++iter)
+		for(StringTable::ConstIterator iter(stringTable);iter.Next();)
 		{
 			if(iter->str.Compare(sc->str) == 0)
 			{
@@ -1322,7 +1324,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 		{
 			StringTableObject obj;
 			obj.str = sc->str;
-			stringTable.push_back(obj);
+			stringTable.Push(obj);
 			labelIndex.insert(pair<String, Constant>(label, expectedPosition));
 		}
 	}
@@ -1339,22 +1341,22 @@ const Assembler::Constant *Assembler::ResolveLabel(const String &label) const
 
 void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful, bool encrypt)
 {
-	char header[12] = {0,0,0,0, WriteLittleLongDirect(table.size()), 0,0,0,0};
+	char header[12] = {0,0,0,0, WriteLittleLongDirect(table.Size()), 0,0,0,0};
 	if(wasteful)
 		out.write(header, 12);
 	else
 		out.write(header+4, 4);
 
-	char* data = new char[table.size()*4];
+	char* data = new char[table.Size()*4];
 	unsigned int pos = 0;
-	for(StringTable::const_iterator iter = table.begin();iter != table.end();++iter)
+	for(StringTable::ConstIterator iter(table);iter.Next();)
 	{
 		WriteLittleLong(data+pos, iter->offset);
 		pos += 4;
 	}
-	out.write(data, table.size()*4);
+	out.write(data, table.Size()*4);
 	delete[] data;
-	for(StringTable::const_iterator iter = table.begin();iter != table.end();++iter)
+	for(StringTable::ConstIterator iter(table);iter.Next();)
 	{
 		if(encrypt)
 			out.write(EncryptString(iter->str, iter->offset).Chars(), iter->str.Length()+1);

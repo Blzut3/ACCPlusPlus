@@ -124,6 +124,35 @@ void String::CopyString(const char* str, int len)
 	ref = new StringRef(str, len);
 }
 
+String &String::Erase(int pos, int len)
+{
+	if(!FixBounds(pos, len))
+		return *this;
+
+	operator=(Substr(0, pos) + Substr(pos+len));
+	return *this;
+}
+
+bool String::FixBounds(int &pos, int &len) const
+{
+	if(len == -1)
+		len = Length();
+
+	// Fix bounds
+	if(pos > Length())
+		return false;
+	else if(pos < 0)
+	{
+		len += pos;
+		pos = 0;
+	}
+	if(pos + len > Length())
+		len = Length()-pos;
+	if(len < 1)
+		return false;
+	return true;
+}
+
 int String::IndexOf(char character, int start) const
 {
 	const char lstr[2] = { character, 0 };
@@ -175,11 +204,21 @@ int String::LastIndexOf(const char* lstr, int start) const
 	const char* str = Chars()+start;
 	while(*str != *lstr || strncmp(str, lstr, strlen(lstr)) != 0)
 	{
+		// See if we've hit the beginning of the string.
 		if(str-- == Chars())
 			return -1;
 	}
 
 	return str - Chars();
+}
+
+String &String::Replace(int pos, int len, const String &replacement)
+{
+	if(!FixBounds(pos, len))
+		return *this;
+
+	operator=(Substr(0, pos) + replacement + Substr(pos+len));
+	return *this;
 }
 
 String String::Substr(int start, int len) const

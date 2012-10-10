@@ -30,12 +30,14 @@
 #include "main.h"
 #include "scanner.h"
 #include "type.h"
+#include "lib/string.h"
 
 #include <cstdio>
 #include <iostream>
 #include <sstream>
 
 using namespace std;
+using namespace ACCPP;
 
 Compiler::Compiler() : out(ios_base::out), currentScope(0)
 {
@@ -47,14 +49,14 @@ Compiler::~Compiler()
 	delete types;
 }
 
-std::string Compiler::Compile(const string &in)
+String Compiler::Compile(const String &in)
 {
-	Scanner sc(in.c_str());
+	Scanner sc(in, in.Length());
 
 	return Compile(sc);
 }
 
-std::string Compiler::Compile(Scanner &sc)
+String Compiler::Compile(Scanner &sc)
 {
 	// Clear
 	out.str("");
@@ -63,21 +65,21 @@ std::string Compiler::Compile(Scanner &sc)
 	{
 		if(sc.CheckToken(TK_Identifier))
 		{
-			if(string((const char*)sc->str).compare("asm") == 0)
+			if(sc->str.Compare("asm") == 0)
 			{
 				out << ParseAssemblyBlock(sc);
 
 				continue;
 			}
-			else if(string((const char*)sc->str).compare("class") == 0)
+			else if(sc->str.Compare("class") == 0)
 			{
 				const Type *parent = NULL;
 				sc.MustGetToken(TK_Identifier);
-				string newClassName(string((const char*)sc->str));
+				String newClassName(sc->str);
 				if(sc.CheckToken(':'))
 				{
 					sc.MustGetToken(TK_Identifier);
-					parent = types->GetType(string((const char*)sc->str));
+					parent = types->GetType(sc->str);
 					if(!parent || parent->IsPrimitive() || parent->IsForwardDeclared())
 						sc.ScriptMessage(Scanner::ERROR, "Attempt to extend an incomplete type.");
 				}
@@ -88,18 +90,18 @@ std::string Compiler::Compile(Scanner &sc)
 					bool asmFunction = false;
 
 					sc.MustGetToken(TK_Identifier);
-					if(string((const char*)sc->str).compare("asm") == 0)
+					if(sc->str.Compare("asm") == 0)
 					{
 						asmFunction = true;
 						sc.MustGetToken(TK_Identifier);
 					}
 
-					if(string((const char*)sc->str).compare("public") == 0 || string((const char*)sc->str).compare("protected") == 0 || string((const char*)sc->str).compare("private") == 0)
+					if(sc->str.Compare("public") == 0 || sc->str.Compare("protected") == 0 || sc->str.Compare("private") == 0)
 					{
 						sc.MustGetToken(TK_Identifier);
-						const Type *retType = types->GetType(string((const char*)sc->str));
+						const Type *retType = types->GetType(sc->str);
 						sc.MustGetToken(TK_Identifier);
-						string functionName(string((const char*)sc->str));
+						String functionName(sc->str);
 						sc.MustGetToken('(');
 						while(!sc.CheckToken(')'))
 						{
@@ -122,7 +124,7 @@ std::string Compiler::Compile(Scanner &sc)
 
 	DumpStringTable();
 
-	return out.str();
+	return out.str().c_str();
 }
 
 void Compiler::DumpStringTable()
@@ -130,10 +132,10 @@ void Compiler::DumpStringTable()
 	if(stringTable.size() > 0)
 	{
 		out << "section strings\n";
-		map<string, string>::const_iterator iter = stringTable.begin();
+		map<String, String>::const_iterator iter = stringTable.begin();
 		while(iter != stringTable.end())
 		{
-			out << "\t" << iter->second << ": \"" << Scanner::Escape(iter->first.c_str()) << "\"";
+			out << "\t" << iter->second << ": \"" << Scanner::Escape(iter->first) << "\"";
 			++iter;
 			if(iter != stringTable.end())
 				out << ",";
@@ -142,29 +144,29 @@ void Compiler::DumpStringTable()
 	}
 }
 
-std::string Compiler::GetString(const std::string &lookup)
+String Compiler::GetString(const String &lookup)
 {
-	map<string, string>::const_iterator item = stringTable.find(lookup);
+	map<String, String>::const_iterator item = stringTable.find(lookup);
 	if(item == stringTable.end())
 	{
 		char label[13];
 		sprintf(label, "Str%09X", static_cast<unsigned int>(stringTable.size()));
 
-		stringTable.insert(pair<string, string>(lookup, label));
+		stringTable.insert(pair<String, String>(lookup, label));
 		return label;
 	}
 	return item->second;
 }
 
-Symbol *Compiler::FindSymbol(const string &name)
+Symbol *Compiler::FindSymbol(const String &name)
 {
-	map<string, Symbol>::iterator iter = symbolTable.find(name);
+	map<String, Symbol>::iterator iter = symbolTable.find(name);
 	if(iter != symbolTable.end())
 		return &iter->second;
 	return NULL;
 }
 
-std::string Compiler::ParseAssemblyBlock(Scanner &sc)
+String Compiler::ParseAssemblyBlock(Scanner &sc)
 {
 	stringstream out;
 
@@ -190,10 +192,10 @@ std::string Compiler::ParseAssemblyBlock(Scanner &sc)
 	}
 	while(sc.TokensLeft());
 
-	return out.str();
+	return out.str().c_str();
 }
 
-string Compiler::ParseScript(Scanner &sc)
+String Compiler::ParseScript(Scanner &sc)
 {
 	unsigned int localVar = 0;
 	Symbol *localSymbol;
@@ -208,13 +210,13 @@ string Compiler::ParseScript(Scanner &sc)
 		// Variable declaration
 		if(sc.CheckToken(TK_Identifier))
 		{
-			const Type *varType = types->GetType(string((const char*)sc->str));
+			const Type *varType = types->GetType(sc->str);
 			if(varType)
 			{
 				sc.MustGetToken(TK_Identifier);
-				symbolTable.insert(pair<string, Symbol>(string((const char*)sc->str), Symbol(localVar++, Symbol::LOCAL, string((const char*)sc->str), varType)));
+				symbolTable.insert(pair<String, Symbol>(sc->str, Symbol(localVar++, Symbol::LOCAL, sc->str, varType)));
 				assignLocal = true;
-				localSymbol = FindSymbol(string((const char*)sc->str));
+				localSymbol = FindSymbol(sc->str);
 				if(!sc.CheckToken('='))
 				{
 					sc.MustGetToken(';');
@@ -234,12 +236,12 @@ string Compiler::ParseScript(Scanner &sc)
 			out << localSymbol->AssignSymbol() << "\n";
 	}
 
-	return out.str();
+	return out.str().c_str();
 }
 
 void Compiler::PopScope()
 {
-	map<string, Symbol>::iterator item;
+	map<String, Symbol>::iterator item;
 	for(item = symbolTable.begin();item != symbolTable.end();++item)
 	{
 		if(item->second.GetLocal() == currentScope)

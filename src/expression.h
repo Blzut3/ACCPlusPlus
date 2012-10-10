@@ -28,6 +28,8 @@
 #ifndef __EXPRESSION_H__
 #define __EXPRESSION_H__
 
+#include "lib/string.h"
+
 #include <sstream>
 
 class Compiler;
@@ -41,7 +43,7 @@ class ExpressionNode
 	public:
 		~ExpressionNode();
 
-		void	DumpExpression(std::stringstream &out, std::string endLabel=std::string()) const;
+		void	DumpExpression(std::stringstream &out, ACCPP::String endLabel=ACCPP::String()) const;
 
 		static ExpressionNode	*ParseExpression(Compiler &compiler, Scanner &sc, std::stringstream &out, ExpressionNode *root=NULL, unsigned char opLevel=255);
 	protected:
@@ -65,7 +67,7 @@ class ExpressionNode
 		ValueType					type;
 		const Type					*classType;
 		int							value;
-		std::string					identifier;
+		ACCPP::String				identifier;
 		Symbol						*symbol;
 };
 

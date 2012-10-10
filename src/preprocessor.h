@@ -28,17 +28,18 @@
 #ifndef __PREPROCESSOR_H__
 #define __PREPROCESSOR_H__
 
-#include <list>
 #include <map>
-#include <string>
+
+#include "lib/linkedlist.h"
+#include "lib/string.h"
 
 class DefineConstant
 {
 	public:
-		DefineConstant(const std::string &name, const std::string &replacement, short numVars=NULL, const char* const varList[]=NULL);
+		DefineConstant(const ACCPP::String &name, const ACCPP::String &replacement, short numVars=NULL, const char* const varList[]=NULL);
 
-		std::string			DoReplace(const char* const parameters[]) const;
-		const std::string	&GetName() const { return name; }
+		ACCPP::String		DoReplace(const char* const parameters[]) const;
+		const ACCPP::String	&GetName() const { return name; }
 		short				GetNumParameters() const { return numVars; }
 	protected:
 		struct Replace
@@ -49,26 +50,26 @@ class DefineConstant
 				int		length;
 		};
 
-		const std::string	name;
-		std::string			replacement;
-		std::list<Replace>	replaces;
-		const short			numVars;
+		const ACCPP::String			name;
+		ACCPP::String				replacement;
+		ACCPP::LinkedList<Replace>	replaces;
+		const short					numVars;
 };
 
 class Preprocessor
 {
 	public:
-		void		AddDefine(const DefineConstant &constant);
-		std::string	ProcessCode(const char* filename, bool importing=false, bool dumpImports=true);
+		void			AddDefine(const DefineConstant &constant);
+		ACCPP::String	ProcessCode(const char* filename, bool importing=false, bool dumpImports=true);
 
-		const std::string	GetLibraryName() const { return libName; }
-		unsigned int		GetNumImports() const { return importList.size(); }
-		void				GetImports(std::string* buffer) const;
+		const ACCPP::String	GetLibraryName() const { return libName; }
+		unsigned int		GetNumImports() const { return importList.Size(); }
+		void				GetImports(ACCPP::String* buffer) const;
 	protected:
-		std::map<std::string, const DefineConstant>	constantMap;
+		std::map<ACCPP::String, const DefineConstant>	constantMap;
 
-		std::string				libName;
-		std::list<std::string>	importList;
+		ACCPP::String						libName;
+		ACCPP::LinkedList<ACCPP::String>	importList;
 };
 
 #endif /* __PREPROCESSOR_H__ */

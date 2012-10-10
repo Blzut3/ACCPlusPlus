@@ -31,12 +31,14 @@
 #include "scanner.h"
 #include "type.h"
 #include "main.h"
+#include "lib/string.h"
 
 #include <cassert>
 #include <cstdio>
 #include <sstream>
 
 using namespace std;
+using namespace ACCPP;
 
 static LabelGen expressionLabel("Expr");
 
@@ -129,7 +131,7 @@ bool ExpressionNode::CheckAssignment() const
 		symbol->GetType() == term[1]->GetType();
 }
 
-void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) const
+void ExpressionNode::DumpExpression(stringstream &out, String endLabel) const
 {
 	TypeRef argumentTypes[2];
 	bool writeEndLabel = false;
@@ -179,7 +181,7 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	if(op->token == TK_AndAnd || op->token == TK_OrOr)
 	{
 		writeEndLabel = true;
-		if(endLabel.empty())
+		if(endLabel.IsEmpty())
 			endLabel = expressionLabel.Generate();
 
 		if(op->token == TK_AndAnd)
@@ -192,8 +194,8 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 	{
 		if(op->operands == 3) // Ternary
 		{
-			string elsePoint = expressionLabel.Generate();
-			string endPoint = expressionLabel.Generate();
+			string elsePoint = expressionLabel.Generate().Chars();
+			string endPoint = expressionLabel.Generate().Chars();
 
 			out << op->instruction << " " << elsePoint << "\n";
 			if(term[1] != NULL)
@@ -230,7 +232,7 @@ void ExpressionNode::DumpExpression(stringstream &out, std::string endLabel) con
 			{
 				// Handle variable inc/mul/etc assignments in code instead of codegen.
 				if(op->instruction[0] == 0 || argumentTypes[0] != argumentTypes[1])
-					Print(ML_ERROR, "Function %s is undefined for primitive type %s.", op->function, argumentTypes[0].GetType()->GetName().c_str());
+					Print(ML_ERROR, "Function %s is undefined for primitive type %s.", op->function, argumentTypes[0].GetType()->GetName().Chars());
 				out << op->instruction << "\n";
 			}
 		}
@@ -313,11 +315,11 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 			{
 				thisNode->type = IDENTIFIER;
 				thisNode->classType = compiler.GetTypes().GetType(TypeHierarchy::STRING);
-				thisNode->identifier = compiler.GetString(string(sc->str));
+				thisNode->identifier = compiler.GetString(sc->str);
 			}
 			else if(sc.CheckToken(TK_Identifier))
 			{
-				Symbol *symbol = compiler.FindSymbol(string(sc->str));
+				Symbol *symbol = compiler.FindSymbol(sc->str);
 				if(symbol == NULL)
 					sc.ScriptMessage(Scanner::ERROR, "Undefined symbol `%s`.", sc->str.Chars());
 				thisNode->type = SYMBOL;
@@ -354,7 +356,7 @@ ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc,
 						sc.MustGetToken(')');
 					}
 					else
-						sc.ScriptMessage(Scanner::ERROR, "Symbol '%s' is not a function.", symbol->GetName().c_str());
+						sc.ScriptMessage(Scanner::ERROR, "Symbol '%s' is not a function.", symbol->GetName().Chars());
 				}
 			}
 			else

@@ -27,19 +27,22 @@
 
 #include "type.h"
 #include "main.h"
+#include "lib/string.h"
+
 #include <cassert>
 #include <sstream>
 
 using namespace std;
+using namespace ACCPP;
 
-Type::Type(const string &name, const Type *parent) : parent(parent), status(FORWARD), name(name)
+Type::Type(const String &name, const Type *parent) : parent(parent), status(FORWARD), name(name)
 {
 }
 
 const Function *Type::LookupFunction(const FunctionPrototype &function) const
 {
 #if 0
-	string argumentProtocol;
+	String argumentProtocol;
 	for(unsigned int i = 0;i < function.GetArgCount();++i)
 	{
 		argumentProtocol += function.GetArgType(i).GetType()->GetName();
@@ -88,7 +91,7 @@ TypeHierarchy::TypeHierarchy()
 	}
 }
 
-Type *TypeHierarchy::CreateType(const string &name, const Type *parent)
+Type *TypeHierarchy::CreateType(const String &name, const Type *parent)
 {
 	// Check for an already existing type.
 	TypeMap::iterator existing = types.find(name);
@@ -100,10 +103,10 @@ Type *TypeHierarchy::CreateType(const string &name, const Type *parent)
 			return NULL;
 	}
 
-	return &types.insert(pair<std::string, Type>(name, Type(name, parent))).first->second;
+	return &types.insert(pair<String, Type>(name, Type(name, parent))).first->second;
 }
 
-const Type *TypeHierarchy::GetType(const string &name) const
+const Type *TypeHierarchy::GetType(const String &name) const
 {
 	TypeMap::const_iterator item = types.find(name);
 	if(item == types.end())
@@ -113,7 +116,7 @@ const Type *TypeHierarchy::GetType(const string &name) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
-FunctionPrototype::FunctionPrototype(std::string name, unsigned int argc, const TypeRef* argt) : name(name), argc(argc)
+FunctionPrototype::FunctionPrototype(String name, unsigned int argc, const TypeRef* argt) : name(name), argc(argc)
 {
 	TypeRef *paramTypes = new TypeRef[argc];
 	for(unsigned int i = 0;i < argc;++i)
@@ -136,7 +139,7 @@ bool FunctionPrototype::operator==(const FunctionPrototype &other) const
 		if(other.GetArgType(i).GetType()->IsKindOf(GetArgType(i).GetType()))
 			return false;
 	}
-	return GetName().compare(other.GetName()) == 0;
+	return GetName().Compare(other.GetName()) == 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -153,7 +156,7 @@ bool Function::CheckPrototype(const FunctionPrototype &function) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
-Symbol::Symbol(unsigned int local, Scope scope, const std::string &name, const TypeRef &type) :
+Symbol::Symbol(unsigned int local, Scope scope, const String &name, const TypeRef &type) :
 	name(name), isFunction(false), scope(scope), local(local), index(0),
 	type(type), func(NULL)
 {
@@ -165,31 +168,31 @@ Symbol::Symbol(unsigned int local, const Function *func) :
 {
 }
 
-string Symbol::AssignSymbol() const
+String Symbol::AssignSymbol() const
 {
 	static const char* const instructions[7] = {"assignscriptvar", "assignmapvar", "assignworldvar", "assignglobalvar", "assignmaparray", "assignworldarray", "assignglobalarray"};
 	stringstream ss;
 	ss << instructions[scope];
 	ss << " ";
 	ss << local;
-	return ss.str();
+	return ss.str().c_str();
 }
 
-string Symbol::CallFunction() const
+String Symbol::CallFunction() const
 {
 	assert(IsFunction());
 
 	stringstream ss;
 	ss << "call " << local;
-	return ss.str();
+	return ss.str().c_str();
 }
 
-string Symbol::PushSymbol() const
+String Symbol::PushSymbol() const
 {
 	static const char* const instructions[7] = {"pushscriptvar", "pushmapvar", "pushworldvar", "pushglobalvar", "pushmaparray", "pushworldarray", "pushglobalarray"};
 	stringstream ss;
 	ss << instructions[scope];
 	ss << " ";
 	ss << local;
-	return ss.str();
+	return ss.str().c_str();
 }

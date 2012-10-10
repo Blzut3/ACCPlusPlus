@@ -28,9 +28,9 @@
 #ifndef __ASSEMBLER_H__
 #define __ASSEMBLER_H__
 
+#include "lib/linkedlist.h"
 #include "lib/string.h"
 
-#include <list>
 #include <map>
 #include <sstream>
 
@@ -77,7 +77,7 @@ class Assembler
 		struct MapVariable;
 		struct Script;
 		struct StringTableObject;
-		typedef std::list<StringTableObject> StringTable;
+		typedef ACCPP::LinkedList<StringTableObject> StringTable;
 
 		unsigned int	GetByteCodeSize() const;
 		void			Optimize();
@@ -103,14 +103,14 @@ class Assembler
 		};
 		ByteCode		*code[2];
 
-		std::list<ACCPP::String>	loadImports;
-		std::list<Function>		functions;
-		std::list<MapArray>		mapArrays;
-		std::list<MapVariable>	mapVariables;
+		ACCPP::LinkedList<ACCPP::String>	loadImports;
+		ACCPP::LinkedList<Function>			functions;
+		ACCPP::LinkedList<MapArray>			mapArrays;
+		ACCPP::LinkedList<MapVariable>		mapVariables;
 		std::map<unsigned short, ACCPP::String> mapVariableNames; // Arrays and Variables.
-		std::list<Script>		scripts;
-		StringTable				stringTable;
-		unsigned short			namedScriptIndex;
+		ACCPP::LinkedList<Script>			scripts;
+		StringTable							stringTable;
+		unsigned short						namedScriptIndex;
 
 	private:
 		struct Instruction;

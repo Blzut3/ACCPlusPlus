@@ -27,22 +27,24 @@
 
 #include <cstring>
 #include <sstream>
-#include <stack>
 
 #include "main.h"
 #include "preprocessor.h"
 #include "scanner.h"
+#include "lib/stack.h"
+#include "lib/string.h"
 
 using namespace std;
+using namespace ACCPP;
 
-typedef map<string, const DefineConstant>::const_iterator DefineIterator;
+typedef map<String, const DefineConstant>::const_iterator DefineIterator;
 
-DefineConstant::DefineConstant(const std::string &name, const std::string &replacement, short numVars, const char* const varList[]) : name(name), replacement(replacement), numVars(numVars)
+DefineConstant::DefineConstant(const String &name, const String &replacement, short numVars, const char* const varList[]) : name(name), replacement(replacement), numVars(numVars)
 {
 	if(numVars != 0)
 	{
 		// Define is a macro, so scan for identifiers and match it with the variables.
-		Scanner sc(replacement.c_str(), replacement.length());
+		Scanner sc(replacement, replacement.Length());
 		int offset = 0;
 		bool quoteOnReplace = false;
 
@@ -58,27 +60,27 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 					if(string((const char*)sc->str).compare(varList[i]) == 0)
 					{
 						Replace r;
-						r.position = sc.GetPos() + offset - string((const char*)sc->str).length();
+						r.position = sc.GetPos() + offset - sc->str.Length();
 						r.index = i;
-						r.length = string((const char*)sc->str).length();
+						r.length = sc->str.Length();
 
 						if(quoteOnReplace)
 						{
 							r.length--;
 
-							this->replacement.replace(sc.GetPos() + offset - string((const char*)sc->str).length() - 1, 1, 1, '"');
-							this->replacement.replace(sc.GetPos() + offset - 1, 1, 1, '"');
+							this->replacement.Replace(sc.GetPos() + offset - sc->str.Length() - 1, 1, "\"");
+							this->replacement.Replace(sc.GetPos() + offset - 1, 1, "\"");
 							quoteOnReplace = false;
 						}
 
-						replaces.push_back(r);
+						replaces.Push(r);
 						break;
 					}
 				}
 			}
 			else if(sc->token == TK_MacroConcat)
 			{
-				this->replacement.erase(sc.GetLinePos() + offset, 2);
+				this->replacement.Erase(sc.GetLinePos() + offset, 2);
 				offset -= 2;
 			}
 			else if(sc->token == '#')
@@ -89,23 +91,23 @@ DefineConstant::DefineConstant(const std::string &name, const std::string &repla
 			}
 		}
 
-		if(sc.GetPos() != replacement.length())
-			this->replacement.erase(sc.GetPos() + offset);
+		if(sc.GetPos() != replacement.Length())
+			this->replacement.Erase(sc.GetPos() + offset);
 	}
 }
 
-string DefineConstant::DoReplace(const char* const parameters[]) const
+String DefineConstant::DoReplace(const char* const parameters[]) const
 {
 	if(numVars != 0 && parameters != NULL)
 	{
 		string out(replacement);
 		int offset = 0;
-		for(list<Replace>::const_iterator iter = replaces.begin();iter != replaces.end();++iter)
+		for(LinkedList<Replace>::ConstIterator iter = replaces.HeadConst();iter.Next();)
 		{
 			out.replace(iter->position + offset, iter->length, parameters[iter->index]);
 			offset += strlen(parameters[iter->index]) - iter->length;
 		}
-		return out;
+		return out.c_str();
 	}
 	return replacement;
 }
@@ -114,21 +116,21 @@ string DefineConstant::DoReplace(const char* const parameters[]) const
 
 void Preprocessor::AddDefine(const DefineConstant &constant)
 {
-	constantMap.insert(pair<string, DefineConstant>(constant.GetName(), constant));
+	constantMap.insert(pair<String, DefineConstant>(constant.GetName(), constant));
 }
 
-void Preprocessor::GetImports(string* buffer) const
+void Preprocessor::GetImports(String* buffer) const
 {
 	unsigned int i = 0;
-	for(list<string>::const_iterator iter = importList.begin();iter != importList.end();++iter)
+	for(LinkedList<String>::ConstIterator iter = importList.HeadConst();iter.Next();)
 	{
 		buffer[i++] = *iter;
 	}
 }
 
-string Preprocessor::ProcessCode(const char* filename, bool importing, bool dumpImports)
+String Preprocessor::ProcessCode(const char* filename, bool importing, bool dumpImports)
 {
-	DefineIterator item = constantMap.find("LANG_ASM");
+	DefineIterator item = constantMap.find(String("LANG_ASM"));
 	bool isASM = (item != constantMap.end());
 
 	const char* inBuffer = ReadFile(filename);
@@ -170,51 +172,50 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 			if(string((const char*)sc->str).compare("define") == 0)
 			{
 				sc.MustGetToken(TK_Identifier);
-				string name = string((const char*)sc->str);
+				String name = sc->str;
 				short numVars = 0;
-				stack<string> params;
+				Stack<String> params;
 				if(sc.CheckToken('('))
 				{
 					do
 					{
 						sc.MustGetToken(TK_Identifier);
 						numVars++;
-						params.push(string((const char*)sc->str));
+						params.Push(sc->str);
 					}
 					while(sc.CheckToken(','));
 					sc.MustGetToken(')');
 				}
 
 				char** varList = new char*[numVars];
-				for(short i = numVars-1;i >= 0;i--)
+				for(short i = numVars;i-- > 0;)
 				{
-					string param = params.top();
-					varList[i] = new char[param.length()+1];
-					strcpy(varList[i], param.c_str());
-					params.pop();
+					String param = params.Pop();
+					varList[i] = new char[param.Length()+1];
+					strcpy(varList[i], param);
 				}
 				int newLine = sc.SkipLine();
 				if(sc.GetLine() != newLine)
 					setLine = newLine;
 
-				AddDefine(DefineConstant(name.c_str(), string((const char*)sc->str), numVars, varList));
+				AddDefine(DefineConstant(name.Chars(), sc->str, numVars, varList));
 				if(g_verbose)
-					Print(ML_NOTICE, "Adding Define: %s as \"%s\".", name.c_str(), string((const char*)sc->str).c_str());
+					Print(ML_NOTICE, "Adding Define: %s as \"%s\".", name.Chars(), sc->str.Chars());
 				for(short i = 0;i < numVars;i++)
 					delete[] varList[i];
 				delete[] varList;
 			}
-			else if(string((const char*)sc->str).compare("library") == 0)
+			else if(sc->str.Compare("library") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
 				if(!importing)
-					libName = string((const char*)sc->str);
+					libName = sc->str;
 				else
-					importList.push_back(string((const char*)sc->str));
+					importList.Push(sc->str);
 			}
-			else if(string((const char*)sc->str).compare("include") == 0 || string((const char*)sc->str).compare("import") == 0)
+			else if(sc->str.Compare("include") == 0 || sc->str.Compare("import") == 0)
 			{
-				bool import = string((const char*)sc->str).compare("import") == 0;
+				bool import = sc->str.Compare("import") == 0;
 				sc.MustGetToken(TK_StringConst);
 				// We will use import blocks to simply preprocessing work.
 				// Note that we don't need to enter an import block if we're already in one.
@@ -222,19 +223,19 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				{
 					if(import && !importing)
 						out << "import{";
-					out << "/*meta:" << string((const char*)sc->str).c_str() << ":1*/" << ProcessCode(string((const char*)sc->str).c_str(), import, false);
+					out << "/*meta:" << sc->str.Chars() << ":1*/" << ProcessCode(sc->str.Chars(), import, false);
 					if(import && !importing)
 						out << "}";
 					out << "\n";
 				}
 				else
-					ProcessCode(string((const char*)sc->str).c_str(), import, false);
+					ProcessCode(sc->str.Chars(), import, false);
 				sc.SkipLine();
 				setLine = sc.GetLine();
 			}
-			else if(string((const char*)sc->str).compare("ifdef") == 0 || string((const char*)sc->str).compare("ifndef") == 0)
+			else if(sc->str.Compare("ifdef") == 0 || sc->str.Compare("ifndef") == 0)
 			{
-				bool invert = string((const char*)sc->str).compare("ifndef") == 0;
+				bool invert = sc->str.Compare("ifndef") == 0;
 
 				ifLevel++;
 				if(ignore > 0)
@@ -242,13 +243,13 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				else
 				{
 					sc.MustGetToken(TK_Identifier);
-					DefineIterator item = constantMap.find(string((const char*)sc->str));
+					DefineIterator item = constantMap.find(sc->str);
 					if((!invert && item == constantMap.end()) || (invert && item != constantMap.end()))
 						ignore++;
 				}
 				sc.SkipLine();
 			}
-			else if(string((const char*)sc->str).compare("endif") == 0)
+			else if(sc->str.Compare("endif") == 0)
 			{
 				ifLevel--;
 				if(ifLevel < 0)
@@ -258,15 +259,15 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				sc.SkipLine();
 				setLine = sc.GetLine();
 			}
-			else if(string((const char*)sc->str).compare("error") == 0)
+			else if(sc->str.Compare("error") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
-				sc.ScriptMessage(Scanner::ERROR, "%s", string((const char*)sc->str).c_str());
+				sc.ScriptMessage(Scanner::ERROR, "%s", sc->str.Chars());
 			}
-			else if(string((const char*)sc->str).compare("warning") == 0)
+			else if(sc->str.Compare("warning") == 0)
 			{
 				sc.MustGetToken(TK_StringConst);
-				sc.ScriptMessage(Scanner::WARNING, "%s", string((const char*)sc->str).c_str());
+				sc.ScriptMessage(Scanner::WARNING, "%s", sc->str.Chars());
 				sc.SkipLine();
 			}
 			if((setLine || sc.GetPos() != sc.GetScanPos()) && ignore == 0)
@@ -288,7 +289,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 			{
 				// If we skipped over some whitespace we can adjust the position
 				if(setLine != sc.GetLine())
-					pos = sc.GetPos()-string((const char*)sc->str).length()-sc.GetLinePos();
+					pos = sc.GetPos()-sc->str.Length()-sc.GetLinePos();
 				out << "/*meta:" << filename << ":" << sc.GetLine() << "*/";
 				setLine = 0;
 			}
@@ -301,7 +302,7 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 
 				if(sc->token == TK_Identifier)
 				{
-					DefineIterator item = constantMap.find(string((const char*)sc->str));
+					DefineIterator item = constantMap.find(sc->str);
 					if(item != constantMap.end())
 					{
 						if(item->second.GetNumParameters() > 0)
@@ -331,12 +332,12 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 										strcpy(paramList[numParameters], in.substr(paramStart, paramEnd-paramStart).c_str());
 										numParameters++;
 										if(numParameters > item->second.GetNumParameters())
-											sc.ScriptMessage(Scanner::ERROR, "Macro %s only takes %d parameters.", item->first.c_str(), item->second.GetNumParameters());
+											sc.ScriptMessage(Scanner::ERROR, "Macro %s only takes %d parameters.", item->first.Chars(), item->second.GetNumParameters());
 
 										if(level < 0)
 										{
 											if(numParameters != item->second.GetNumParameters())
-												sc.ScriptMessage(Scanner::ERROR, "Macro %s expected %d parameters, but got %d instead.", item->first.c_str(), item->second.GetNumParameters(), numParameters);
+												sc.ScriptMessage(Scanner::ERROR, "Macro %s expected %d parameters, but got %d instead.", item->first.Chars(), item->second.GetNumParameters(), numParameters);
 											goto FinishParameters;
 										}
 										paramStart = sc.GetPos();
@@ -345,14 +346,14 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 							}
 						FinishParameters:
 							if(numParameters != item->second.GetNumParameters())
-								sc.ScriptMessage(Scanner::ERROR, "Macro %s requires %d parameters, but got %d instead.", item->first.c_str(), item->second.GetNumParameters(), numParameters); 
-							out << in.substr(pos, macroStart-pos-item->first.length()) << item->second.DoReplace(paramList);
+								sc.ScriptMessage(Scanner::ERROR, "Macro %s requires %d parameters, but got %d instead.", item->first.Chars(), item->second.GetNumParameters(), numParameters); 
+							out << in.substr(pos, macroStart-pos-item->first.Length()) << item->second.DoReplace(paramList);
 							for(int i = 0;i < item->second.GetNumParameters();i++)
 								delete[] paramList[i];
 							delete[] paramList;
 						}
 						else
-							out << in.substr(pos, sc.GetPos()-pos-item->first.length()) << item->second.DoReplace(NULL);
+							out << in.substr(pos, sc.GetPos()-pos-item->first.Length()) << item->second.DoReplace(NULL);
 						pos = sc.GetPos();
 					}
 				}
@@ -365,18 +366,21 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 		out << in.substr(pos);
 
 	// Dump some ASM for libraries
-	if(dumpImports && importList.size() > 0)
+	if(dumpImports && importList.Size() > 0)
 	{
 		if(!isASM)
 			out << "asm {\n";
 
-		if(importList.size() > 0)
+		if(importList.Size() > 0)
 		{
 			out << "section load\n";
-			for(list<string>::const_iterator iter = importList.begin();iter != importList.end();++iter)
+			bool firstItem = true;
+			for(LinkedList<String>::ConstIterator iter = importList.HeadConst();iter.Next();)
 			{
-				if(iter != importList.begin())
+				if(!firstItem)
 					out << ",\n";
+				else
+					firstItem = false;
 				out << "\t\"" << *iter << "\"";
 			}
 		}
@@ -387,5 +391,5 @@ string Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 			out << "\n";
 	}
 
-	return out.str();
+	return out.str().c_str();
 }

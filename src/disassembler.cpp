@@ -29,10 +29,13 @@
 #include "main.h"
 #include "preprocessor.h"
 #include "scanner.h"
+#include "lib/linkedlist.h"
+#include "lib/string.h"
 
 #include <sstream>
 
 using namespace std;
+using namespace ACCPP;
 
 // --- So this is the only file we need binary reading functions. --------------
 
@@ -89,21 +92,21 @@ Disassembler::Disassembler(const char* mnemonicsFile)
 	Preprocessor preprocessor;
 	preprocessor.AddDefine(DefineConstant("ACCPP", "1", 0, NULL));
 	preprocessor.AddDefine(DefineConstant("LANG_ASM", "1", 0, NULL));
-	string mnemonicsData = preprocessor.ProcessCode(mnemonicsFile);
+	String mnemonicsData = preprocessor.ProcessCode(mnemonicsFile);
 
-	Scanner sc(mnemonicsData.c_str());
+	Scanner sc(mnemonicsData, mnemonicsData.Length());
 	while(sc.CheckToken(TK_Identifier))
 	{
-		if(string((const char*)sc->str).compare("mnemonic") == 0 || string((const char*)sc->str).compare("constmnemonic") == 0)
+		if(sc->str.Compare("mnemonic") == 0 || sc->str.Compare("constmnemonic") == 0)
 		{
-			bool direct = string((const char*)sc->str).compare("constmnemonic") == 0;
+			bool direct = sc->str.Compare("constmnemonic") == 0;
 			Instruction instr;
 			unsigned int num;
 
 			sc.MustGetToken(TK_IntConst);
 			num = sc->number;
 			sc.MustGetToken(TK_Identifier);
-			instr.mnemonic = string((const char*)sc->str);
+			instr.mnemonic = sc->str;
 			sc.MustGetToken(',');
 			if(direct)
 			{
@@ -111,7 +114,7 @@ Disassembler::Disassembler(const char* mnemonicsFile)
 				sc.MustGetToken(',');
 			}
 			sc.MustGetToken(TK_StringConst);
-			instr.params = string((const char*)sc->str);
+			instr.params = sc->str;
 
 			mnemonicMap.insert(pair<unsigned int, Instruction>(num, instr));
 		}
@@ -120,10 +123,10 @@ Disassembler::Disassembler(const char* mnemonicsFile)
 	}
 }
 
-string Disassembler::Disassemble(const char* data, unsigned int size)
+String Disassembler::Disassemble(const char* data, unsigned int size)
 {
 	if(size < 12 && ReadLittleLong(data+4) < size)
-		return string();
+		return String();
 
 	this->data = data;
 	this->size = size;
@@ -135,10 +138,10 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 	ByteCodeFormat format = FORMAT_HEXEN;
 	const char* chunks;
 	if(!ParseHeader(format, chunks))
-		return string();
+		return String();
 
 	// Dissassemble the chunks
-	list<ScriptPointer> scripts;
+	LinkedList<ScriptPointer> scripts;
 	if(format == FORMAT_HEXEN)
 	{
 		unsigned int numScripts = ReadLittleLong(chunks);
@@ -155,7 +158,7 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 				ptr.address = ReadLittleLong(scriptPtr+4);
 				ptr.argCount = ReadLittleLong(scriptPtr+8);
 
-				scripts.push_back(ptr);
+				scripts.Push(ptr);
 				scriptPtr += 12;
 
 				out << "\t";
@@ -184,12 +187,12 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 	}
 
 	// Disassemble the scripts!
-	list<Range> disassembledRanges;
-	for(list<ScriptPointer>::iterator iter = scripts.begin();iter != scripts.end();++iter)
+	LinkedList<Range> disassembledRanges;
+	for(LinkedList<ScriptPointer>::Iterator iter(scripts);iter.Next();)
 	{
 		// Check the ranges first!
 		bool disassembled = false;
-		for(list<Range>::const_iterator range = disassembledRanges.begin();range != disassembledRanges.end();++range)
+		for(LinkedList<Range>::ConstIterator range(disassembledRanges);range.Next();)
 		{
 			if(range->start <= data+iter->address && range->end >= data+iter->address)
 			{
@@ -215,7 +218,7 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 				out << "\t" << instr.mnemonic;
 				char lastArgType = 'I';
 				unsigned int lastArg = 0;
-				for(string::const_iterator arg = instr.params.begin();arg != instr.params.end();++arg)
+				for(const char* arg = instr.params.Chars();arg;++arg)
 				{
 					if(*arg == '+')
 						continue;
@@ -226,7 +229,7 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 					{
 						thisArg = ReadLittleLong(disasm);
 						disasm += 4;
-						if(arg != instr.params.begin())
+						if(arg != instr.params.Chars())
 							out << ",";
 						out << " " << thisArg;
 						if(*arg != '-')
@@ -240,10 +243,10 @@ string Disassembler::Disassemble(const char* data, unsigned int size)
 		while(opcode != 1 && disasm < chunks); // Terminate should be 1 and ZDoom doesn't allow code past the footer.
 
 		range.end = disasm;
-		disassembledRanges.push_back(range);
+		disassembledRanges.Push(range);
 	}
 
-	return out.str();
+	return out.str().c_str();
 }
 
 bool Disassembler::FindInstruction(unsigned int code, Instruction &instr) const

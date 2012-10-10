@@ -28,7 +28,8 @@
 #ifndef __TYPE_H__
 #define __TYPE_H__
 
-#include <string>
+#include "lib/string.h"
+
 #include <map>
 
 class Function;
@@ -47,7 +48,7 @@ class Type
 		};
 
 		const Function		*LookupFunction(const FunctionPrototype &function) const;
-		const std::string	&GetName() const { return name; }
+		const ACCPP::String	&GetName() const { return name; }
 		unsigned int		GetSize() const { return 1; }
 		bool				IsForwardDeclared() const { return status == FORWARD; }
 		bool				IsKindOf(const Type *other) const;
@@ -56,16 +57,16 @@ class Type
 
 	protected:
 		friend class TypeHierarchy;
-		typedef std::multimap<std::string, Function> FunctionMap;
+		typedef std::multimap<ACCPP::String, Function> FunctionMap;
 
-		Type(const std::string &name, const Type *parent);
+		Type(const ACCPP::String &name, const Type *parent);
 
-		const Type	*parent;
+		const Type		*parent;
 
-		TypeStatus	status;
-		std::string	name;
+		TypeStatus		status;
+		ACCPP::String	name;
 
-		FunctionMap	functions;
+		FunctionMap		functions;
 };
 
 class TypeRef
@@ -83,15 +84,15 @@ class TypeRef
 class FunctionPrototype
 {
 	public:
-		FunctionPrototype(std::string name, unsigned int argc, const TypeRef* argt);
+		FunctionPrototype(ACCPP::String name, unsigned int argc, const TypeRef* argt);
 		~FunctionPrototype();
 
 		unsigned int		GetArgCount() const { return argc; }
 		const TypeRef		&GetArgType(unsigned int i) const { return argt[i]; }
-		const std::string	&GetName() const { return name; }
+		const ACCPP::String	&GetName() const { return name; }
 		bool				operator==(const FunctionPrototype &other) const;
 	protected:
-		std::string		name;
+		ACCPP::String	name;
 		unsigned int	argc;
 		const TypeRef*	argt;
 };
@@ -126,12 +127,12 @@ class TypeHierarchy
 
 		TypeHierarchy();
 
-		Type		*CreateType(const std::string &name, const Type *parent);
+		Type		*CreateType(const ACCPP::String &name, const Type *parent);
 		const Type	*GetType(PrimitiveTypes type) const { return primitiveTypes[type]; }
-		const Type	*GetType(const std::string &name) const;
+		const Type	*GetType(const ACCPP::String &name) const;
 
 	protected:
-		typedef std::map<std::string, Type> TypeMap;
+		typedef std::map<ACCPP::String, Type> TypeMap;
 
 		Type	*primitiveTypes[NUM_TYPES];
 		TypeMap	types;
@@ -151,20 +152,20 @@ class Symbol
 			GLOBALARRAY
 		};
 
-		Symbol(unsigned int local, Scope scope, const std::string &name, const TypeRef &type);
+		Symbol(unsigned int local, Scope scope, const ACCPP::String &name, const TypeRef &type);
 		Symbol(unsigned int local, const Function *func);
 
-		std::string		AssignSymbol() const;
-		std::string		CallFunction() const;
+		ACCPP::String	AssignSymbol() const;
+		ACCPP::String	CallFunction() const;
 		const Function *GetFunction() const { return func; }
 		unsigned int	GetLocal() const { return local; }
-		const std::string &GetName() const { return name; }
+		const ACCPP::String &GetName() const { return name; }
 		const Type		*GetType() const { return isFunction ? func->GetReturnType().GetType() : type.GetType(); }
 		bool			IsArray() const { return !IsFunction() && scope >= MAPARRAY; }
 		bool			IsFunction() const { return isFunction; }
-		std::string		PushSymbol() const;
+		ACCPP::String	PushSymbol() const;
 	protected:
-		std::string		name;
+		ACCPP::String	name;
 
 		bool			isFunction;
 		Scope			scope;
