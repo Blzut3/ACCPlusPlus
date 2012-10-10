@@ -147,7 +147,7 @@ class Assembler::ByteCode
 				return size;
 			const Assembler::Constant *lastValue = &unresolved;
 			char lastType = '\0';
-			for(const char* iter = opcode->argFormat;iter != '\0';++iter)
+			for(const char* iter = opcode->argFormat;*iter != '\0';++iter)
 			{
 				switch(*iter)
 				{
@@ -969,7 +969,7 @@ void Assembler::Parse(Scanner &sc)
 			code[CODE_TAIL]->Allocate(instr);
 			unsigned char i = 0;
 			int lastValue = 0;
-			for(const char* iter = instr->argFormat;iter != '\0';++iter)
+			for(const char* iter = instr->argFormat;*iter != '\0';++iter)
 			{
 				if(*iter == '-')
 				{
