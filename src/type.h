@@ -31,8 +31,6 @@
 #include "lib/hashmap.h"
 #include "lib/string.h"
 
-#include <map>
-
 class Function;
 class FunctionPrototype;
 class TypeRef;
@@ -58,7 +56,7 @@ class Type
 
 	protected:
 		friend class TypeHierarchy;
-		typedef std::multimap<ACCPP::String, Function> FunctionMap;
+		typedef ACCPP::MultiHashMap<ACCPP::String, Function> FunctionMap;
 
 		Type(const ACCPP::String &name, const Type *parent);
 

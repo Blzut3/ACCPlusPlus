@@ -53,11 +53,11 @@ const Function *Type::LookupFunction(const FunctionPrototype &function) const
 #endif
 
 	// Lookup the function.
-	pair<FunctionMap::const_iterator, FunctionMap::const_iterator> range = functions.equal_range(function.GetName());
-	for(FunctionMap::const_iterator iter = range.first;iter != range.second;++iter)
+	FunctionMap::KeyConstIterator range = functions.Find(function.GetName());
+	while(range.Next())
 	{
-		if(iter->second.CheckPrototype(function))
-			return &iter->second;
+		if(range->CheckPrototype(function))
+			return &*range;
 	}
 	if(parent != NULL)
 		return parent->LookupFunction(function);

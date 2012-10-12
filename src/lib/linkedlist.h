@@ -82,7 +82,7 @@ public:
 
 		bool Next()
 		{
-			if(!node->next)
+			if(!node || !node->next)
 				return false;
 			node = node->next;
 			return true;

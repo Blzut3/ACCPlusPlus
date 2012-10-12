@@ -210,6 +210,32 @@ private:
 	unsigned int size;
 };
 
+template<class K, class T> class MultiHashMap : public HashMap<K, LinkedList<T> >
+{
+private:
+	typedef HashMap<K, LinkedList<T> > Super;
+
+public:
+	typedef typename LinkedList<T>::Iterator KeyIterator;
+	typedef typename LinkedList<T>::ConstIterator KeyConstIterator;
+
+	KeyIterator Find(const K key)
+	{
+		LinkedList<T> *ret = Super::Find(key);
+		if(ret)
+			return ret->Head();
+		return KeyIterator();
+	}
+
+	const KeyConstIterator Find(const K key) const
+	{
+		const LinkedList<T> *ret = Super::Find(key);
+		if(ret)
+			return ret->HeadConst();
+		return KeyConstIterator();
+	}
+};
+
 /* Simple generic hash function that will take any object and produce a hash
  * for it.
  */
