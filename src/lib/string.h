@@ -55,6 +55,7 @@ public:
 	String Concat(char character) const;
 	String Concat(const String &other) const;
 	String &Erase(int start, int len=-1);
+	const char *EncryptedChars(unsigned int key);
 	int IndexOf(char character, int start=0) const;
 	int IndexOf(const char* str, int start=0) const;
 	void Insert(int pos, const String &other);
@@ -64,6 +65,7 @@ public:
 	inline unsigned int Length() const { return ref->Length(); }
 	String &Replace(int pos, int len, const String &replacement);
 	String Substr(int start, int len=-1) const;
+	String ToUpper() const;
 
 	inline String operator+(char character) const { return Concat(character); }
 	inline String operator+(const String &other) const { return Concat(other); }
@@ -74,7 +76,6 @@ public:
 	inline String &operator+=(const String &other) { return this->operator=(Concat(other)); }
 
 	inline char operator[](int index) const { return Chars()[index]; }
-	inline char &operator[](int index) { return ref->data[index]; }
 	inline operator const char*() const { return Chars(); }
 
 	inline bool operator==(const String &other) const { return Compare(other) == 0; }
@@ -101,6 +102,8 @@ private:
 
 		unsigned int length;
 		char* data;
+		char* encrypted;
+		unsigned int encryptionKey;
 		unsigned int references;
 	} *ref;
 };

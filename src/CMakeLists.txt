@@ -15,7 +15,7 @@ if(NOT STRNICMP_EXISTS)
 endif(NOT STRNICMP_EXISTS)
 
 add_executable(accpp
-#	lib/hashmap.cpp
+	lib/hashmap.cpp
 	lib/string.cpp
 	assembler.cpp
 	compiler.cpp

@@ -49,13 +49,17 @@ private:
 	};
 
 public:
+	// On top of iterating this keeps track of the previous node so we can
+	// delete/insert with them efficiently.
 	class Iterator
 	{
 	public:
-		Iterator(LinkedList &list) : node(list.sentinal) {}
+		Iterator() : node(NULL), prev(NULL) {}
+		Iterator(LinkedList &list) : node(list.sentinal), prev(NULL) {}
 
 		bool Next()
 		{
+			prev = node;
 			if(!node->next)
 				return false;
 			node = node->next;
@@ -68,10 +72,12 @@ public:
 		friend class LinkedList;
 
 		Node *node;
+		Node *prev;
 	};
 	class ConstIterator
 	{
 	public:
+		ConstIterator() : node(NULL) {}
 		ConstIterator(const LinkedList &list) : node(list.sentinal) {}
 
 		bool Next()
@@ -125,6 +131,18 @@ public:
 
 	Iterator Head() { return Iterator(*this); }
 	ConstIterator HeadConst() const { return ConstIterator(*this); }
+
+	void Delete(Iterator &position)
+	{
+		Node * const prev = position.prev;
+		Node * &node = position.node;
+
+		prev->next = node->next;
+		delete node;
+
+		// Back track the iterator a bit.
+		node = prev;
+	}
 
 	void InsertAfter(Iterator position, const T &obj)
 	{

@@ -28,8 +28,7 @@
 #ifndef __PREPROCESSOR_H__
 #define __PREPROCESSOR_H__
 
-#include <map>
-
+#include "lib/hashmap.h"
 #include "lib/linkedlist.h"
 #include "lib/string.h"
 
@@ -66,7 +65,7 @@ class Preprocessor
 		unsigned int		GetNumImports() const { return importList.Size(); }
 		void				GetImports(ACCPP::String* buffer) const;
 	protected:
-		std::map<ACCPP::String, const DefineConstant>	constantMap;
+		ACCPP::HashMap<ACCPP::String, const DefineConstant>	constantMap;
 
 		ACCPP::String						libName;
 		ACCPP::LinkedList<ACCPP::String>	importList;

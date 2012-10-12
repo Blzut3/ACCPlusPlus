@@ -94,24 +94,21 @@ TypeHierarchy::TypeHierarchy()
 Type *TypeHierarchy::CreateType(const String &name, const Type *parent)
 {
 	// Check for an already existing type.
-	TypeMap::iterator existing = types.find(name);
-	if(existing != types.end())
+	Type *existing = types.Find(name);
+	if(existing)
 	{
-		if(existing->second.IsForwardDeclared())
-			return &existing->second;
+		if(existing->IsForwardDeclared())
+			return existing;
 		else
 			return NULL;
 	}
 
-	return &types.insert(pair<String, Type>(name, Type(name, parent))).first->second;
+	return &types.Insert(name, Type(name, parent));
 }
 
 const Type *TypeHierarchy::GetType(const String &name) const
 {
-	TypeMap::const_iterator item = types.find(name);
-	if(item == types.end())
-		return NULL;
-	return &item->second;
+	return types.Find(name);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

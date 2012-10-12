@@ -28,10 +28,10 @@
 #ifndef __COMPILER_H__
 #define __COMPILER_H__
 
+#include "lib/hashmap.h"
 #include "lib/string.h"
 
 #include <sstream>
-#include <map>
 
 class Scanner;
 
@@ -64,10 +64,10 @@ class Compiler
 
 		std::stringstream	out;
 
-		unsigned int						currentScope;
-		std::map<ACCPP::String, ACCPP::String>	stringTable;
-		std::map<ACCPP::String, Symbol>		symbolTable;
-		TypeHierarchy						*types;
+		unsigned int currentScope;
+		ACCPP::HashMap<ACCPP::String, ACCPP::String> stringTable;
+		ACCPP::HashMap<ACCPP::String, Symbol> symbolTable;
+		TypeHierarchy *types;
 };
 
 #endif /* __COMPILER_H__ */

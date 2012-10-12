@@ -28,6 +28,7 @@
 #ifndef __TYPE_H__
 #define __TYPE_H__
 
+#include "lib/hashmap.h"
 #include "lib/string.h"
 
 #include <map>
@@ -132,7 +133,7 @@ class TypeHierarchy
 		const Type	*GetType(const ACCPP::String &name) const;
 
 	protected:
-		typedef std::map<ACCPP::String, Type> TypeMap;
+		typedef ACCPP::HashMap<ACCPP::String, Type> TypeMap;
 
 		Type	*primitiveTypes[NUM_TYPES];
 		TypeMap	types;

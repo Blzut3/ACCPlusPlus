@@ -28,10 +28,11 @@
 #include "lib/string.h"
 
 #include <cstring>
+#include <cctype>
 
 using namespace ACCPP;
 
-String::StringRef::StringRef(const char* str, int len)
+String::StringRef::StringRef(const char* str, int len) : encrypted(NULL)
 {
 	if(len == -1)
 		len = strlen(str);
@@ -53,6 +54,7 @@ String::StringRef::StringRef(const StringRef &other)
 String::StringRef::~StringRef()
 {
 	delete[] data;
+	delete[] encrypted;
 }
 
 void String::StringRef::Dereference()
@@ -131,6 +133,23 @@ String &String::Erase(int pos, int len)
 
 	operator=(Substr(0, pos) + Substr(pos+len));
 	return *this;
+}
+
+const char* String::EncryptedChars(unsigned int key)
+{
+	key *= 157135;
+	if(ref->encrypted == NULL || ref->encryptionKey != key)
+	{
+		delete ref->encrypted;
+		ref->encrypted = new char[Length()+2];
+		memcpy(ref->encrypted, ref->data, Length()+1);
+		ref->encrypted[Length()+1] = 0;
+
+		unsigned int i = 0;
+		while(i <= Length())
+			ref->encrypted[i] ^= key+((i++)>>1);
+	}
+	return ref->encrypted;
 }
 
 bool String::FixBounds(int &pos, int &len) const
@@ -232,6 +251,16 @@ String String::Substr(int start, int len) const
 		len = strlen - start;
 
 	return String(ref->Chars()+start, len);
+}
+
+String String::ToUpper() const
+{
+	String copy;
+	copy.CopyString(Chars(), Length());
+	char* data = copy.ref->data;
+	for(unsigned int i = 0;i < copy.Length();++i)
+		data[i] = toupper(data[i]);
+	return copy;
 }
 
 String &String::operator=(const String &other)

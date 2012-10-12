@@ -37,7 +37,7 @@
 using namespace std;
 using namespace ACCPP;
 
-typedef map<String, const DefineConstant>::const_iterator DefineIterator;
+typedef HashMap<String, const DefineConstant>::ConstIterator DefineIterator;
 
 DefineConstant::DefineConstant(const String &name, const String &replacement, short numVars, const char* const varList[]) : name(name), replacement(replacement), numVars(numVars)
 {
@@ -116,7 +116,7 @@ String DefineConstant::DoReplace(const char* const parameters[]) const
 
 void Preprocessor::AddDefine(const DefineConstant &constant)
 {
-	constantMap.insert(pair<String, DefineConstant>(constant.GetName(), constant));
+	constantMap.Insert(constant.GetName(), constant);
 }
 
 void Preprocessor::GetImports(String* buffer) const
@@ -130,8 +130,8 @@ void Preprocessor::GetImports(String* buffer) const
 
 String Preprocessor::ProcessCode(const char* filename, bool importing, bool dumpImports)
 {
-	DefineIterator item = constantMap.find(String("LANG_ASM"));
-	bool isASM = (item != constantMap.end());
+	const DefineConstant *item = constantMap.Find("LANG_ASM");
+	bool isASM = (item != NULL);
 
 	const char* inBuffer = ReadFile(filename);
 	string in = inBuffer;
@@ -243,8 +243,8 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 				else
 				{
 					sc.MustGetToken(TK_Identifier);
-					DefineIterator item = constantMap.find(sc->str);
-					if((!invert && item == constantMap.end()) || (invert && item != constantMap.end()))
+					const DefineConstant *item = constantMap.Find(sc->str);
+					if((!invert && item == NULL) || (invert && item != NULL))
 						ignore++;
 				}
 				sc.SkipLine();
@@ -302,15 +302,16 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 
 				if(sc->token == TK_Identifier)
 				{
-					DefineIterator item = constantMap.find(sc->str);
-					if(item != constantMap.end())
+					const String itemKey(sc->str);
+					const DefineConstant *item = constantMap.Find(itemKey);
+					if(item != NULL)
 					{
-						if(item->second.GetNumParameters() > 0)
+						if(item->GetNumParameters() > 0)
 						{
 							// macro evaluation.
 							int macroStart = sc.GetPos();
 							sc.MustGetToken('(');
-							char** paramList = new char*[item->second.GetNumParameters()];
+							char** paramList = new char*[item->GetNumParameters()];
 							int numParameters = 0;
 							int paramStart = sc.GetPos();
 							int paramEnd = paramStart;
@@ -331,13 +332,13 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 										paramList[numParameters] = new char[paramEnd-paramStart+1];
 										strcpy(paramList[numParameters], in.substr(paramStart, paramEnd-paramStart).c_str());
 										numParameters++;
-										if(numParameters > item->second.GetNumParameters())
-											sc.ScriptMessage(Scanner::ERROR, "Macro %s only takes %d parameters.", item->first.Chars(), item->second.GetNumParameters());
+										if(numParameters > item->GetNumParameters())
+											sc.ScriptMessage(Scanner::ERROR, "Macro %s only takes %d parameters.", itemKey.Chars(), item->GetNumParameters());
 
 										if(level < 0)
 										{
-											if(numParameters != item->second.GetNumParameters())
-												sc.ScriptMessage(Scanner::ERROR, "Macro %s expected %d parameters, but got %d instead.", item->first.Chars(), item->second.GetNumParameters(), numParameters);
+											if(numParameters != item->GetNumParameters())
+												sc.ScriptMessage(Scanner::ERROR, "Macro %s expected %d parameters, but got %d instead.", itemKey.Chars(), item->GetNumParameters(), numParameters);
 											goto FinishParameters;
 										}
 										paramStart = sc.GetPos();
@@ -345,15 +346,15 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 								}
 							}
 						FinishParameters:
-							if(numParameters != item->second.GetNumParameters())
-								sc.ScriptMessage(Scanner::ERROR, "Macro %s requires %d parameters, but got %d instead.", item->first.Chars(), item->second.GetNumParameters(), numParameters); 
-							out << in.substr(pos, macroStart-pos-item->first.Length()) << item->second.DoReplace(paramList);
-							for(int i = 0;i < item->second.GetNumParameters();i++)
+							if(numParameters != item->GetNumParameters())
+								sc.ScriptMessage(Scanner::ERROR, "Macro %s requires %d parameters, but got %d instead.", itemKey.Chars(), item->GetNumParameters(), numParameters); 
+							out << in.substr(pos, macroStart-pos-itemKey.Length()) << item->DoReplace(paramList);
+							for(int i = 0;i < item->GetNumParameters();i++)
 								delete[] paramList[i];
 							delete[] paramList;
 						}
 						else
-							out << in.substr(pos, sc.GetPos()-pos-item->first.Length()) << item->second.DoReplace(NULL);
+							out << in.substr(pos, sc.GetPos()-pos-itemKey.Length()) << item->DoReplace(NULL);
 						pos = sc.GetPos();
 					}
 				}

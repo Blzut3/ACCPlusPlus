@@ -28,10 +28,10 @@
 #ifndef __ASSEMBLER_H__
 #define __ASSEMBLER_H__
 
+#include "lib/hashmap.h"
 #include "lib/linkedlist.h"
 #include "lib/string.h"
 
-#include <map>
 #include <sstream>
 
 class Scanner;
@@ -107,19 +107,18 @@ class Assembler
 		ACCPP::LinkedList<Function>			functions;
 		ACCPP::LinkedList<MapArray>			mapArrays;
 		ACCPP::LinkedList<MapVariable>		mapVariables;
-		std::map<unsigned short, ACCPP::String> mapVariableNames; // Arrays and Variables.
+		ACCPP::HashMap<unsigned short, ACCPP::String> mapVariableNames; // Arrays and Variables.
 		ACCPP::LinkedList<Script>			scripts;
 		StringTable							stringTable;
 		unsigned short						namedScriptIndex;
 
 	private:
 		struct Instruction;
-		typedef std::map<ACCPP::String, Instruction *> InstructionMap;
-		typedef std::map<ACCPP::String, Constant> LabelIndex;
+		typedef ACCPP::HashMap<ACCPP::String, Instruction *> InstructionMap;
+		typedef ACCPP::HashMap<ACCPP::String, Constant> LabelIndex;
 		InstructionMap	instructionMap;
 		LabelIndex		labelIndex;
 
-		static ACCPP::String	EncryptString(const ACCPP::String &str, unsigned int offset);
 		Instruction			*InstructionByMnemonic(const ACCPP::String &name);
 };
 

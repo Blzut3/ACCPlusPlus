@@ -28,24 +28,16 @@
 #include "assembler.h"
 #include "main.h"
 #include "scanner.h"
+#include "lib/hashmap.h"
 #include "lib/linkedlist.h"
+#include "lib/map.h"
 #include "lib/string.h"
 
-#include <algorithm>
 #include <cstring>
 #include <sstream>
 
 using namespace std;
 using namespace ACCPP;
-
-// Helper ----------------------------------------------------------------------
-
-inline String ToUpper(const String &str)
-{
-	String out(str);
-	//transform(out.begin(), out.end(), out.begin(), ::toupper);
-	return out;
-}
 
 // Instructions ----------------------------------------------------------------
 
@@ -365,9 +357,9 @@ Assembler::~Assembler()
 {
 	delete code[CODE_HEAD];
 
-	for(InstructionMap::iterator iter = instructionMap.begin();iter != instructionMap.end();++iter)
+	for(InstructionMap::Iterator iter(instructionMap);iter.Next();)
 	{
-		delete iter->second;
+		delete *iter;
 	}
 }
 
@@ -787,15 +779,21 @@ String Assembler::Assemble(Scanner &sc)
 		}
 
 		// Generate Map array/variable String table.
-		if(mapVariableNames.size() > 0)
+		if(mapVariableNames.Size() > 0)
 		{
 			StringTable mapNameTable;
-			for(unsigned short i = 0;i <= mapVariableNames.rbegin()->first;i++)
+			unsigned short maxMapVar = 0;
+			for(HashMap<unsigned short, String>::ConstIterator iter(mapVariableNames);iter.Next();)
+			{
+				if(iter.Key() > maxMapVar)
+					maxMapVar = iter.Key();
+			}
+			for(unsigned short i = 0;i <= maxMapVar;i++)
 			{
 				StringTableObject strObj;
-				map<unsigned short, String>::const_iterator item = mapVariableNames.find(i);
-				if(item != mapVariableNames.end())
-					strObj.str = item->second;
+				String *item = mapVariableNames.Find(i);
+				if(item)
+					strObj.str = *item;
 				mapNameTable.Push(strObj);
 			}
 
@@ -814,17 +812,6 @@ String Assembler::Assemble(Scanner &sc)
 	}
 
 	return out.str().c_str();
-}
-
-String Assembler::EncryptString(const String &str, unsigned int offset)
-{
-	unsigned int key = offset*157135;
-	String newStr = str;
-	unsigned int i = 0;
-	while(i < str.Length())
-		newStr[i] ^= key+((i++)>>1);
-	newStr.Concat(0^(key+(i>>1)));
-	return newStr;
 }
 
 unsigned int Assembler::GetByteCodeSize() const
@@ -852,9 +839,9 @@ unsigned int Assembler::GetStringTableSize(StringTable &table, unsigned int offs
 
 Assembler::Instruction *Assembler::InstructionByMnemonic(const String &name)
 {
-	InstructionMap::iterator iter = instructionMap.find(name);
-	if(iter != instructionMap.end())
-		return iter->second;
+	Instruction **instr = instructionMap.Find(name);
+	if(instr)
+		return *instr;
 	return NULL; // Can't find instruction
 }
 
@@ -955,12 +942,12 @@ void Assembler::Parse(Scanner &sc)
 			String identifier = sc->str;
 			if(sc.CheckToken(':'))
 			{
-				labelIndex.insert(pair<String, Constant>(identifier, Constant(code[CODE_TAIL]->Next())));
+				labelIndex.Insert(identifier, Constant(code[CODE_TAIL]->Next()));
 				code[CODE_TAIL]->Next()->SetLabeled(true);
 				continue;
 			}
 
-			Instruction *instr = InstructionByMnemonic(ToUpper(identifier));
+			Instruction *instr = InstructionByMnemonic(identifier.ToUpper());
 			if(instr == NULL)
 				sc.ScriptMessage(Scanner::ERROR, "Unknown mnemonic '%s'.", identifier.Chars());
 
@@ -1032,7 +1019,7 @@ void Assembler::ParseFunctions(Scanner &sc)
 		if(sc.CheckToken(TK_Identifier))
 		{
 			func.label = sc->str;
-			labelIndex.insert(pair<String, Constant>(sc->str, functions.Size()));
+			labelIndex.Insert(sc->str, functions.Size());
 			sc.MustGetToken(':');
 		}
 
@@ -1081,8 +1068,8 @@ void Assembler::ParseMapArrays(Scanner &sc)
 		sc.MustGetToken(TK_IntConst);
 		if(!label.IsEmpty())
 		{
-			labelIndex.insert(pair<String, Constant>(label, sc->number));
-			mapVariableNames.insert(pair<short, String>(sc->number, label));
+			labelIndex.Insert(label, sc->number);
+			mapVariableNames.Insert(sc->number, label);
 		}
 		array.number = sc->number;
 		sc.MustGetToken(TK_IntConst);
@@ -1135,8 +1122,8 @@ void Assembler::ParseMapVariables(Scanner &sc)
 		sc.MustGetToken(TK_IntConst);
 		if(!label.IsEmpty())
 		{
-			labelIndex.insert(pair<String, Constant>(label, sc->number));
-			mapVariableNames.insert(pair<short, String>(sc->number, label));
+			labelIndex.Insert(label, sc->number);
+			mapVariableNames.Insert(sc->number, label);
 		}
 		var.number = sc->number;
 		if(sc.CheckToken(TK_Identifier))
@@ -1173,7 +1160,7 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 	instruction->argsVariable = false;
 
 	sc.MustGetToken(TK_Identifier);
-	instruction->name = ToUpper(sc->str);
+	instruction->name = String(sc->str).ToUpper();
 
 	if(g_verbose)
 		Print(ML_NOTICE, "Adding assembly mnemonic %d => %s.", instruction->opcode, instruction->name.Chars());
@@ -1184,12 +1171,12 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 		sc.MustGetToken(',');
 		sc.MustGetToken(TK_Identifier);
 
-		String parentInstr(ToUpper(sc->str));
+		String parentInstr(sc->str.ToUpper());
 		Instruction *parent = InstructionByMnemonic(parentInstr);
 		if(parent == NULL)
 			sc.ScriptMessage(Scanner::ERROR, "Could not find mnemonic '%s', did you define it first?", parentInstr.Chars());
 		if(parent->alternate != NULL)
-			sc.ScriptMessage(Scanner::WARNING, "Mnemonic already had an alternate defined.");
+			sc.ScriptMessage(Scanner::WARNING, "Mnemonic '%s' already had an alternate defined.", instruction->name.Chars());
 		parent->alternate = instruction;
 		instruction->alternate = parent;
 	}
@@ -1223,7 +1210,7 @@ void Assembler::ParseMnemonic(Scanner &sc, bool direct)
 		first = false;
 	}
 
-	instructionMap.insert(InstructionMap::value_type(instruction->name, instruction));
+	instructionMap.Insert(instruction->name, instruction);
 }
 
 void Assembler::ParseScriptsDirectory(Scanner &sc)
@@ -1313,7 +1300,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 			{
 				if(!label.IsEmpty())
 				{
-					labelIndex.insert(pair<String, Constant>(label, position));
+					labelIndex.Insert(label, position);
 					position = -1;
 				}
 				break;
@@ -1325,7 +1312,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 			StringTableObject obj;
 			obj.str = sc->str;
 			stringTable.Push(obj);
-			labelIndex.insert(pair<String, Constant>(label, expectedPosition));
+			labelIndex.Insert(label, expectedPosition);
 		}
 	}
 	while(sc.CheckToken(','));
@@ -1333,10 +1320,7 @@ void Assembler::ParseStringTable(Scanner &sc)
 
 const Assembler::Constant *Assembler::ResolveLabel(const String &label) const
 {
-	LabelIndex::const_iterator idx = labelIndex.find(label);
-	if(idx != labelIndex.end())
-		return &idx->second;
-	return NULL;
+	return labelIndex.Find(label);
 }
 
 void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful, bool encrypt)
@@ -1356,10 +1340,10 @@ void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, boo
 	}
 	out.write(data, table.Size()*4);
 	delete[] data;
-	for(StringTable::ConstIterator iter(table);iter.Next();)
+	for(StringTable::Iterator iter(table);iter.Next();)
 	{
 		if(encrypt)
-			out.write(EncryptString(iter->str, iter->offset).Chars(), iter->str.Length()+1);
+			out.write(iter->str.EncryptedChars(iter->offset), iter->str.Length()+1);
 		else
 			out.write(iter->str.Chars(), iter->str.Length()+1);
 	}

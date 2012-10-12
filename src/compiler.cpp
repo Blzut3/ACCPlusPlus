@@ -129,41 +129,41 @@ String Compiler::Compile(Scanner &sc)
 
 void Compiler::DumpStringTable()
 {
-	if(stringTable.size() > 0)
+	if(stringTable.Size() > 0)
 	{
 		out << "section strings\n";
-		map<String, String>::const_iterator iter = stringTable.begin();
-		while(iter != stringTable.end())
+		bool firstString = true;
+		HashMap<String, String>::ConstIterator iter(stringTable);
+		while(iter.Next())
 		{
-			out << "\t" << iter->second << ": \"" << Scanner::Escape(iter->first) << "\"";
-			++iter;
-			if(iter != stringTable.end())
-				out << ",";
-			out << "\n";
+			if(!firstString)
+				out << "," << "\n";
+			else
+				firstString = false;
+
+			out << "\t" << *iter << ": \"" << Scanner::Escape(iter.Key()) << "\"";
 		}
+		out << "\n";
 	}
 }
 
 String Compiler::GetString(const String &lookup)
 {
-	map<String, String>::const_iterator item = stringTable.find(lookup);
-	if(item == stringTable.end())
+	String *item = stringTable.Find(lookup);
+	if(item == NULL)
 	{
 		char label[13];
-		sprintf(label, "Str%09X", static_cast<unsigned int>(stringTable.size()));
+		sprintf(label, "Str%09X", static_cast<unsigned int>(stringTable.Size()));
 
-		stringTable.insert(pair<String, String>(lookup, label));
+		stringTable.Insert(lookup, label);
 		return label;
 	}
-	return item->second;
+	return *item;
 }
 
 Symbol *Compiler::FindSymbol(const String &name)
 {
-	map<String, Symbol>::iterator iter = symbolTable.find(name);
-	if(iter != symbolTable.end())
-		return &iter->second;
-	return NULL;
+	return symbolTable.Find(name);
 }
 
 String Compiler::ParseAssemblyBlock(Scanner &sc)
@@ -214,7 +214,7 @@ String Compiler::ParseScript(Scanner &sc)
 			if(varType)
 			{
 				sc.MustGetToken(TK_Identifier);
-				symbolTable.insert(pair<String, Symbol>(sc->str, Symbol(localVar++, Symbol::LOCAL, sc->str, varType)));
+				symbolTable.Insert(sc->str, Symbol(localVar++, Symbol::LOCAL, sc->str, varType));
 				assignLocal = true;
 				localSymbol = FindSymbol(sc->str);
 				if(!sc.CheckToken('='))
@@ -241,11 +241,10 @@ String Compiler::ParseScript(Scanner &sc)
 
 void Compiler::PopScope()
 {
-	map<String, Symbol>::iterator item;
-	for(item = symbolTable.begin();item != symbolTable.end();++item)
+	for(HashMap<String, Symbol>::Iterator item(symbolTable);item.Next();)
 	{
-		if(item->second.GetLocal() == currentScope)
-			symbolTable.erase(item);
+		if(item->GetLocal() == currentScope)
+			symbolTable.Delete(item);
 	}
 	--currentScope;
 }

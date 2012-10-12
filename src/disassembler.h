@@ -28,9 +28,8 @@
 #ifndef __DISASSEMBLER_H__
 #define __DISASSEMBLER_H__
 
-#include <map>
-
 #include "main.h"
+#include "lib/hashmap.h"
 #include "lib/string.h"
 
 class Disassembler
@@ -47,7 +46,7 @@ class Disassembler
 				ACCPP::String	mnemonic;
 				ACCPP::String	params;
 		};
-		typedef std::map<unsigned int, Instruction> MnemonicMap;
+		typedef ACCPP::HashMap<unsigned int, Instruction> MnemonicMap;
 
 		bool	FindInstruction(unsigned int code, Instruction &instr) const;
 		bool	ParseHeader(ByteCodeFormat &fmt, const char* &chunks) const;

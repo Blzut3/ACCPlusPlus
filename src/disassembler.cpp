@@ -116,7 +116,7 @@ Disassembler::Disassembler(const char* mnemonicsFile)
 			sc.MustGetToken(TK_StringConst);
 			instr.params = sc->str;
 
-			mnemonicMap.insert(pair<unsigned int, Instruction>(num, instr));
+			mnemonicMap.Insert(num, instr);
 		}
 		else
 			sc.ScriptMessage(Scanner::ERROR, "Expected mnemonic definition.");
@@ -251,10 +251,10 @@ String Disassembler::Disassemble(const char* data, unsigned int size)
 
 bool Disassembler::FindInstruction(unsigned int code, Instruction &instr) const
 {
-	MnemonicMap::const_iterator iter = mnemonicMap.find(code);
-	if(iter != mnemonicMap.end())
+	const Instruction *iter = mnemonicMap.Find(code);
+	if(iter != NULL)
 	{
-		instr = iter->second;
+		instr = *iter;
 		return true;
 	}
 	return false;
