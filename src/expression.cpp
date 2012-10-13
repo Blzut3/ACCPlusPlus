@@ -35,9 +35,7 @@
 
 #include <cassert>
 #include <cstdio>
-#include <sstream>
 
-using namespace std;
 using namespace ACCPP;
 
 static LabelGen expressionLabel("Expr");
@@ -131,7 +129,7 @@ bool ExpressionNode::CheckAssignment() const
 		symbol->GetType() == term[1]->GetType();
 }
 
-void ExpressionNode::DumpExpression(stringstream &out, String endLabel) const
+void ExpressionNode::DumpExpression(Stream &out, String endLabel) const
 {
 	TypeRef argumentTypes[2];
 	bool writeEndLabel = false;
@@ -194,8 +192,8 @@ void ExpressionNode::DumpExpression(stringstream &out, String endLabel) const
 	{
 		if(op->operands == 3) // Ternary
 		{
-			string elsePoint = expressionLabel.Generate().Chars();
-			string endPoint = expressionLabel.Generate().Chars();
+			String elsePoint = expressionLabel.Generate();
+			String endPoint = expressionLabel.Generate();
 
 			out << op->instruction << " " << elsePoint << "\n";
 			if(term[1] != NULL)
@@ -262,7 +260,7 @@ const Type *ExpressionNode::GetType() const
 	return function ? function->GetReturnType().GetType() : argumentTypes[0].GetType();
 }
 
-ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc, stringstream &out, ExpressionNode *root, unsigned char opLevel)
+ExpressionNode *ExpressionNode::ParseExpression(Compiler &compiler, Scanner &sc, Stream &out, ExpressionNode *root, unsigned char opLevel)
 {
 	// We can't back out of our level in this recursion
 	if(root == NULL)

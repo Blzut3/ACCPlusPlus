@@ -30,22 +30,21 @@
 
 #include "lib/string.h"
 
-#include <sstream>
-
 class Compiler;
 struct ExpressionOperator;
 class Scanner;
 class Symbol;
 class Type;
+namespace ACCPP { class Stream; }
 
 class ExpressionNode
 {
 	public:
 		~ExpressionNode();
 
-		void	DumpExpression(std::stringstream &out, ACCPP::String endLabel=ACCPP::String()) const;
+		void	DumpExpression(ACCPP::Stream &out, ACCPP::String endLabel=ACCPP::String()) const;
 
-		static ExpressionNode	*ParseExpression(Compiler &compiler, Scanner &sc, std::stringstream &out, ExpressionNode *root=NULL, unsigned char opLevel=255);
+		static ExpressionNode	*ParseExpression(Compiler &compiler, Scanner &sc, ACCPP::Stream &out, ExpressionNode *root=NULL, unsigned char opLevel=255);
 	protected:
 		enum ValueType
 		{

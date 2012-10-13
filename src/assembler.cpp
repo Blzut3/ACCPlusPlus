@@ -30,13 +30,11 @@
 #include "scanner.h"
 #include "lib/hashmap.h"
 #include "lib/linkedlist.h"
-#include "lib/map.h"
+#include "lib/stream.h"
 #include "lib/string.h"
 
 #include <cstring>
-#include <sstream>
 
-using namespace std;
 using namespace ACCPP;
 
 // Instructions ----------------------------------------------------------------
@@ -374,7 +372,7 @@ String Assembler::Assemble(Scanner &sc)
 	Parse(sc);
 	Optimize();
 
-	stringstream out(ios_base::out|ios_base::binary);
+	Stream out;
 	// Write header.
 	code[CODE_HEAD]->PushOffset(8);
 	unsigned int size = GetByteCodeSize()+8;
@@ -392,7 +390,7 @@ String Assembler::Assemble(Scanner &sc)
 			header[11] = 'E';
 			break;
 	}
-	out.write(header, 8);
+	out.Write(header, 8);
 
 	ByteCode *pCode = code[CODE_HEAD];
 	while(pCode->OpCode() != NULL)
@@ -401,17 +399,17 @@ String Assembler::Assemble(Scanner &sc)
 		if(g_format == FORMAT_ZDOOM)
 		{
 			if(pCode->OpCode()->opcode < 240)
-				out.write(data, 1);
+				out.Write(data, 1);
 			else
 			{
 				unsigned int opcode = pCode->OpCode()->opcode;
 				opcode = (((opcode - 240)>>8) + 240) + (((opcode - 240)&0xFF)<<8);
 				WriteLittleShort(data, opcode);
-				out.write(data, 2);
+				out.Write(data, 2);
 			}
 		}
 		else
-			out.write(data, 4);
+			out.Write(data, 4);
 
 		if(pCode->GetNumArguments() > 0)
 		{
@@ -423,10 +421,10 @@ String Assembler::Assemble(Scanner &sc)
 			if(*type == '+')
 			{
 				++type;
-				if(out.tellp()%4 != 0)
+				if(out.Size()%4 != 0)
 				{
 					WriteLittleLong(data, 0);
-					out.write(data, 4 - (out.tellp()%4));
+					out.Write(data, 4 - (out.Size()%4));
 				}
 			}
 			for(unsigned int i = 0;i < pCode->GetNumArguments();i++)
@@ -452,13 +450,13 @@ String Assembler::Assemble(Scanner &sc)
 				switch(lastType)
 				{
 					default:
-						out.write(data, 4);
+						out.Write(data, 4);
 						break;
 					case 'S':
-						out.write(data, 2);
+						out.Write(data, 2);
 						break;
 					case 'B':
-						out.write(data, 1);
+						out.Write(data, 1);
 						break;
 				}
 			}
@@ -472,7 +470,7 @@ String Assembler::Assemble(Scanner &sc)
 		// Write directory.
 		char directoryHeader[4];
 		WriteLittleLong(directoryHeader, scripts.Size());
-		out.write(directoryHeader, 4);
+		out.Write(directoryHeader, 4);
 		for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 		{
 			int number = iter->number + (iter->type*1000);
@@ -482,11 +480,11 @@ String Assembler::Assemble(Scanner &sc)
 				sc.ScriptMessage(Scanner::ERROR, "Address \"%s\" for script %d unresolved.", iter->address.Chars(), iter->number);
 			char scriptPtr[12] = {WriteLittleLongDirect(number), 0,0,0,0, WriteLittleLongDirect(args)};
 			WriteLittleLong(scriptPtr+4, address->Resolve(this));
-			out.write(scriptPtr, 12);
+			out.Write(scriptPtr, 12);
 		}
 
 		// Write strings table.
-		GetStringTableSize(stringTable, static_cast<unsigned int> (out.tellp()) + 4*(stringTable.Size()+1));
+		GetStringTableSize(stringTable, static_cast<unsigned int> (out.Size()) + 4*(stringTable.Size()+1));
 		WriteStringTable(out, stringTable);
 	}
 	else
@@ -499,7 +497,7 @@ String Assembler::Assemble(Scanner &sc)
 			unsigned int numScriptsWithVarCount = 0;
 			unsigned int numScriptsWithFlags = 0;
 			WriteLittleLong(chunkHeader+4, scripts.Size()*8);
-			out.write(chunkHeader, 8);
+			out.Write(chunkHeader, 8);
 			for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 			{
 				const Constant *address = ResolveLabel(iter->address);
@@ -508,7 +506,7 @@ String Assembler::Assemble(Scanner &sc)
 				char sptr[8] = {0,0, (unsigned char)iter->type, (unsigned char)iter->args, 0,0,0,0};
 				WriteLittleShort(sptr, iter->number);
 				WriteLittleLong(sptr+4, address->Resolve(this));
-				out.write(sptr, 8);
+				out.Write(sptr, 8);
 
 				if(iter->flags != 0)
 					numScriptsWithFlags++;
@@ -526,14 +524,14 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "SFLG", 4);
 				WriteLittleLong(chunkHeader+4, numScriptsWithFlags*4);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 				{
 					if(iter->flags == 0)
 						continue;
 
 					char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->flags)};
-					out.write(data, 4);
+					out.Write(data, 4);
 				}
 			}
 
@@ -541,14 +539,14 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "SVCT", 4);
 				WriteLittleLong(chunkHeader+4, numScriptsWithVarCount*4);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				for(LinkedList<Script>::ConstIterator iter(scripts);iter.Next();)
 				{
 					if(iter->varCount == 20)
 						continue;
 
 					char data[4] = {WriteLittleShortDirect(iter->number), WriteLittleShortDirect(iter->varCount)};
-					out.write(data, 4);
+					out.Write(data, 4);
 				}
 			}
 
@@ -557,7 +555,7 @@ String Assembler::Assemble(Scanner &sc)
 				memcpy(chunkHeader, "SNAM", 4);
 				unsigned int strPointersSize = 4*scriptNames.Size();
 				WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(scriptNames, 4+strPointersSize));
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				WriteStringTable(out, scriptNames);
 			}
 		}
@@ -570,7 +568,7 @@ String Assembler::Assemble(Scanner &sc)
 			if(g_encryptStrings)
 				chunkHeader[3] = 'E';
 			WriteLittleLong(chunkHeader+4, 12+strPointersSize+GetStringTableSize(stringTable, 12+strPointersSize));
-			out.write(chunkHeader, 8);
+			out.Write(chunkHeader, 8);
 			WriteStringTable(out, stringTable, true, g_encryptStrings);
 		}
 
@@ -582,9 +580,9 @@ String Assembler::Assemble(Scanner &sc)
 			for(LinkedList<String>::ConstIterator iter(loadImports);iter.Next();)
 				size += iter->Length()+1;
 			WriteLittleLong(chunkHeader+4, size);
-			out.write(chunkHeader, 8);
+			out.Write(chunkHeader, 8);
 			for(LinkedList<String>::ConstIterator iter(loadImports);iter.Next();)
-				out.write(iter->Chars(), iter->Length()+1);
+				out.Write(iter->Chars(), iter->Length()+1);
 		}
 
 		// Functions
@@ -593,7 +591,7 @@ String Assembler::Assemble(Scanner &sc)
 			StringTable functionNames;
 			memcpy(chunkHeader, "FUNC", 4);
 			WriteLittleLong(chunkHeader+4, functions.Size()*8);
-			out.write(chunkHeader, 8);
+			out.Write(chunkHeader, 8);
 			for(LinkedList<Function>::ConstIterator iter(functions);iter.Next();)
 			{
 				const Constant *address = ResolveLabel(iter->address);
@@ -601,7 +599,7 @@ String Assembler::Assemble(Scanner &sc)
 					sc.ScriptMessage(Scanner::ERROR, "Function \"%s\" undefined.", iter->address.Chars());
 				char data[8] = {(unsigned char)iter->numArgs,(unsigned char)iter->numVars,iter->hasReturn,0, 0,0,0,0};
 				WriteLittleLong(data+4, address->Resolve());
-				out.write(data, 8);
+				out.Write(data, 8);
 				StringTableObject strObj;
 				strObj.str = iter->label;
 				functionNames.Push(strObj);
@@ -610,7 +608,7 @@ String Assembler::Assemble(Scanner &sc)
 			memcpy(chunkHeader, "FNAM", 4);
 			unsigned int strPointersSize = 4*functionNames.Size();
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(functionNames, 4+strPointersSize));
-			out.write(chunkHeader, 8);
+			out.Write(chunkHeader, 8);
 			WriteStringTable(out, functionNames);
 		}
 
@@ -644,7 +642,7 @@ String Assembler::Assemble(Scanner &sc)
 
 				memcpy(chunkHeader, "AINI", 4);
 				WriteLittleLong(chunkHeader+4, (iter->size+1)*4);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				char* data = new char[(iter->size+1)*4];
 				char* tmp = data+4;
 				WriteLittleLong(data, iter->number);
@@ -653,7 +651,7 @@ String Assembler::Assemble(Scanner &sc)
 					WriteLittleLong(tmp, citer->Resolve(this));
 					tmp += 4;
 				}
-				out.write(data, (iter->size+1)*4);
+				out.Write(data, (iter->size+1)*4);
 				delete[] data;
 			}
 
@@ -662,13 +660,13 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "ARAY", 4);
 				WriteLittleLong(chunkHeader+4, arrayChunkSizes[0]);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 				{
 					if(iter->import)
 						continue;
 					char data[8] = {WriteLittleLongDirect(iter->number), WriteLittleLongDirect(iter->size)};
-					out.write(data, 8);
+					out.Write(data, 8);
 				}
 			}
 
@@ -676,16 +674,16 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "AIMP", 4);
 				WriteLittleLong(chunkHeader+4, arrayChunkSizes[1]);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				char numArrayImportsOut[4] = {WriteLittleLongDirect(numArrayImports)};
-				out.write(numArrayImportsOut, 4);
+				out.Write(numArrayImportsOut, 4);
 				for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 				{
 					if(!iter->import)
 						continue;
 					char data[8] = {WriteLittleLongDirect(iter->number), WriteLittleLongDirect(iter->size)};
-					out.write(data, 8);
-					out.write(iter->label.Chars(), iter->label.Length()+1);
+					out.Write(data, 8);
+					out.Write(iter->label.Chars(), iter->label.Length()+1);
 				}
 			}
 
@@ -693,13 +691,13 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "ASTR", 4);
 				WriteLittleLong(chunkHeader+4, numStringArrays*4);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				for(LinkedList<MapArray>::ConstIterator iter(mapArrays);iter.Next();)
 				{
 					if(iter->import || !iter->strings)
 						continue;
 					char data[4] = {WriteLittleLongDirect(iter->number)};
-					out.write(data, 4);
+					out.Write(data, 4);
 				}
 			}
 		}
@@ -737,14 +735,14 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "MINI", 4);
 				WriteLittleLong(chunkHeader+4, (varEnd-varStart+2)*4);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				char* data = new char[varStart];
 				WriteLittleLong(data, varEnd-varStart+1);
 				for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 				{
 					WriteLittleLong(data+4+(iter->number - varStart), iter->value.Resolve(this));
 				}
-				out.write(data, (varEnd-varStart+2)*4);
+				out.Write(data, (varEnd-varStart+2)*4);
 				delete[] data;
 			}
 
@@ -752,14 +750,14 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "MIMP", 4);
 				WriteLittleLong(chunkHeader+4, importChunkSize);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 				{
 					if(!iter->import)
 						continue;
 					char data[4] = {WriteLittleLongDirect(iter->number)};
-					out.write(data, 4);
-					out.write(iter->label.Chars(), iter->label.Length()+1);
+					out.Write(data, 4);
+					out.Write(iter->label.Chars(), iter->label.Length()+1);
 				}
 			}
 
@@ -767,13 +765,13 @@ String Assembler::Assemble(Scanner &sc)
 			{
 				memcpy(chunkHeader, "MSTR", 4);
 				WriteLittleLong(chunkHeader+4, numStringVars*4);
-				out.write(chunkHeader, 8);
+				out.Write(chunkHeader, 8);
 				for(LinkedList<MapVariable>::ConstIterator iter(mapVariables);iter.Next();)
 				{
 					if(iter->import || !iter->isString)
 						continue;
 					char data[4] = {WriteLittleLongDirect(iter->number)};
-					out.write(data, 4);
+					out.Write(data, 4);
 				}
 			}
 		}
@@ -800,18 +798,18 @@ String Assembler::Assemble(Scanner &sc)
 			unsigned int strPointersSize = 4*mapNameTable.Size();
 			memcpy(chunkHeader, "MEXP", 4);
 			WriteLittleLong(chunkHeader+4, 4+strPointersSize+GetStringTableSize(mapNameTable, 4+strPointersSize));
-			out.write(chunkHeader, 8);
+			out.Write(chunkHeader, 8);
 			WriteStringTable(out, mapNameTable);
 		}
 
-		unsigned int newHeaderOffset = static_cast<unsigned int> (out.tellp())+8;
-		out.write(header+8, 16);
+		unsigned int newHeaderOffset = static_cast<unsigned int> (out.Size())+8;
+		out.Write(header+8, 16);
 		WriteLittleLong(header+4, newHeaderOffset);
-		out.seekp(4, ios_base::beg);
-		out.write(header+4, 4);
+		out.Seek(4);
+		out.Write(header+4, 4);
 	}
 
-	return out.str().c_str();
+	return String(out.Data(), out.Size());
 }
 
 unsigned int Assembler::GetByteCodeSize() const
@@ -1323,13 +1321,13 @@ const Assembler::Constant *Assembler::ResolveLabel(const String &label) const
 	return labelIndex.Find(label);
 }
 
-void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful, bool encrypt)
+void Assembler::WriteStringTable(Stream &out, StringTable &table, bool wasteful, bool encrypt)
 {
 	char header[12] = {0,0,0,0, WriteLittleLongDirect(table.Size()), 0,0,0,0};
 	if(wasteful)
-		out.write(header, 12);
+		out.Write(header, 12);
 	else
-		out.write(header+4, 4);
+		out.Write(header+4, 4);
 
 	char* data = new char[table.Size()*4];
 	unsigned int pos = 0;
@@ -1338,13 +1336,13 @@ void Assembler::WriteStringTable(std::stringstream &out, StringTable &table, boo
 		WriteLittleLong(data+pos, iter->offset);
 		pos += 4;
 	}
-	out.write(data, table.Size()*4);
+	out.Write(data, table.Size()*4);
 	delete[] data;
 	for(StringTable::Iterator iter(table);iter.Next();)
 	{
 		if(encrypt)
-			out.write(iter->str.EncryptedChars(iter->offset), iter->str.Length()+1);
+			out.Write(iter->str.EncryptedChars(iter->offset), iter->str.Length()+1);
 		else
-			out.write(iter->str.Chars(), iter->str.Length()+1);
+			out.Write(iter->str.Chars(), iter->str.Length()+1);
 	}
 }

@@ -156,6 +156,8 @@ public:
 		typename Chain::ConstIterator iter;
 	};
 
+	HashMap() : size(0) {}
+
 	void Delete(Iterator &position)
 	{
 		position.currentChain->Delete(position.iter);

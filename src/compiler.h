@@ -29,12 +29,10 @@
 #define __COMPILER_H__
 
 #include "lib/hashmap.h"
+#include "lib/stream.h"
 #include "lib/string.h"
 
-#include <sstream>
-
 class Scanner;
-
 class ExpressionNode;
 class Symbol;
 class TypeHierarchy;
@@ -62,7 +60,7 @@ class Compiler
 		void			PopScope();
 		void			PushScope();
 
-		std::stringstream	out;
+		ACCPP::Stream	out;
 
 		unsigned int currentScope;
 		ACCPP::HashMap<ACCPP::String, ACCPP::String> stringTable;

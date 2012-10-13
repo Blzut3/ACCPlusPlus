@@ -30,11 +30,9 @@
 #include "preprocessor.h"
 #include "scanner.h"
 #include "lib/linkedlist.h"
+#include "lib/stream.h"
 #include "lib/string.h"
 
-#include <sstream>
-
-using namespace std;
 using namespace ACCPP;
 
 // --- So this is the only file we need binary reading functions. --------------
@@ -65,7 +63,7 @@ struct ScriptPointer
 		unsigned short	flags;
 		unsigned short	varCount;
 
-		void	WritePointer(stringstream &out)
+		void	WritePointer(Stream &out)
 		{
 			out << number << " " << type << " " << argCount << " " << "Script" << number;
 			if(varCount != 20)
@@ -131,7 +129,7 @@ String Disassembler::Disassemble(const char* data, unsigned int size)
 	this->data = data;
 	this->size = size;
 
-	stringstream out(ios_base::out);
+	Stream out;
 	out << "// Disassembled by ACC++\n#include \"mnemonics.inc\"\n\n";
 
 	// Detect format.
@@ -246,7 +244,8 @@ String Disassembler::Disassemble(const char* data, unsigned int size)
 		disassembledRanges.Push(range);
 	}
 
-	return out.str().c_str();
+	out.Write("", 1);
+	return out.Data();
 }
 
 bool Disassembler::FindInstruction(unsigned int code, Instruction &instr) const

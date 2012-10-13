@@ -32,9 +32,8 @@
 #include "lib/linkedlist.h"
 #include "lib/string.h"
 
-#include <sstream>
-
 class Scanner;
+namespace ACCPP { class Stream; }
 
 class Assembler
 {
@@ -94,7 +93,7 @@ class Assembler
 
 		// Use GetStringTableSize to assign offsets to the string table.
 		static unsigned int	GetStringTableSize(StringTable &table, unsigned int offset);
-		static void			WriteStringTable(std::stringstream &out, StringTable &table, bool wasteful=false, bool encrypt=false);
+		static void			WriteStringTable(ACCPP::Stream &out, StringTable &table, bool wasteful=false, bool encrypt=false);
 
 		enum
 		{

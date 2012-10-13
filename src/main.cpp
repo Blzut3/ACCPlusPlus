@@ -27,7 +27,6 @@
 
 #include <iostream>
 #include <fstream>
-#include <sstream>
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
@@ -38,6 +37,7 @@
 #include "main.h"
 #include "preprocessor.h"
 #include "lib/linkedlist.h"
+#include "lib/stream.h"
 #include "lib/string.h"
 
 using namespace std;
@@ -70,19 +70,18 @@ const char* ReadFileWithSize(const char* filename, unsigned int &size)
 	// If the file is "-" read from stdin
 	if(strcmp(filename, "-") == 0)
 	{
-		stringstream tmp(stringstream::out|stringstream::binary);
+		Stream tmp;
 		char buffer[1024];
-		streamsize inSize = 0;
 		while(true)
 		{
 			cin.get(buffer, 1024, '\0');
 			if(buffer[0] == '\0')
 				break;
-			tmp.write(buffer, strlen(buffer));
+			tmp.Write(buffer, strlen(buffer));
 		}
-		size = tmp.tellp();
+		size = tmp.Size();
 		char* inBuffer = new char[size+1];
-		strcpy(inBuffer, tmp.str().c_str());
+		memcpy(inBuffer, tmp.Data(), size);
 		inBuffer[size] = 0;
 		return inBuffer;
 	}
@@ -293,18 +292,18 @@ int main(int argc, char* argv[])
 
 	if(outFile == NULL)
 	{
-		string inFilename = inFile;
-		int ext = inFilename.find_last_of('.');
-		if(ext == string::npos)
+		String inFilename = inFile;
+		int ext = inFilename.LastIndexOf('.');
+		if(ext == -1)
 		{
-			deleteFile = new char[inFilename.length()+3];
+			deleteFile = new char[inFilename.Length()+3];
 			strcpy(deleteFile, inFile);
 		}
 		else
 		{
-			inFilename = inFilename.substr(0, ext);
-			deleteFile = new char[inFilename.length()+3];
-			strcpy(deleteFile, inFilename.c_str());
+			inFilename = inFilename.Substr(0, ext);
+			deleteFile = new char[inFilename.Length()+3];
+			strcpy(deleteFile, inFilename.Chars());
 		}
 		strcat(deleteFile, ".o");
 		outFile = deleteFile;

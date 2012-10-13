@@ -33,13 +33,10 @@
 #include "lib/string.h"
 
 #include <cstdio>
-#include <iostream>
-#include <sstream>
 
-using namespace std;
 using namespace ACCPP;
 
-Compiler::Compiler() : out(ios_base::out), currentScope(0)
+Compiler::Compiler() : currentScope(0)
 {
 	types = new TypeHierarchy();
 }
@@ -59,7 +56,7 @@ String Compiler::Compile(const String &in)
 String Compiler::Compile(Scanner &sc)
 {
 	// Clear
-	out.str("");
+	out.Clear();
 
 	while(sc.TokensLeft())
 	{
@@ -124,7 +121,7 @@ String Compiler::Compile(Scanner &sc)
 
 	DumpStringTable();
 
-	return out.str().c_str();
+	return String(out.Data(), out.Size());
 }
 
 void Compiler::DumpStringTable()
@@ -168,7 +165,7 @@ Symbol *Compiler::FindSymbol(const String &name)
 
 String Compiler::ParseAssemblyBlock(Scanner &sc)
 {
-	stringstream out;
+	Stream out;
 
 	sc.MustGetToken('{');
 	unsigned int blockStart = sc.GetScanPos();
@@ -182,7 +179,7 @@ String Compiler::ParseAssemblyBlock(Scanner &sc)
 		{
 			if(levelCounter == 0)
 			{
-				out << string(sc.GetData()+blockStart, blockEnd-blockStart) << "\n";
+				out << String(sc.GetData()+blockStart, blockEnd-blockStart) << "\n";
 				break;
 			}
 			levelCounter--;
@@ -192,7 +189,7 @@ String Compiler::ParseAssemblyBlock(Scanner &sc)
 	}
 	while(sc.TokensLeft());
 
-	return out.str().c_str();
+	return String(out.Data(), out.Size());
 }
 
 String Compiler::ParseScript(Scanner &sc)
@@ -200,7 +197,7 @@ String Compiler::ParseScript(Scanner &sc)
 	unsigned int localVar = 0;
 	Symbol *localSymbol;
 
-	stringstream out;
+	Stream out;
 
 	sc.MustGetToken('{');
 	while(!sc.CheckToken('}'))
@@ -236,7 +233,7 @@ String Compiler::ParseScript(Scanner &sc)
 			out << localSymbol->AssignSymbol() << "\n";
 	}
 
-	return out.str().c_str();
+	return String(out.Data(), out.Size());
 }
 
 void Compiler::PopScope()

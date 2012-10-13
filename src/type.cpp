@@ -30,9 +30,8 @@
 #include "lib/string.h"
 
 #include <cassert>
-#include <sstream>
+#include <cstdio>
 
-using namespace std;
 using namespace ACCPP;
 
 Type::Type(const String &name, const Type *parent) : parent(parent), status(FORWARD), name(name)
@@ -168,28 +167,24 @@ Symbol::Symbol(unsigned int local, const Function *func) :
 String Symbol::AssignSymbol() const
 {
 	static const char* const instructions[7] = {"assignscriptvar", "assignmapvar", "assignworldvar", "assignglobalvar", "assignmaparray", "assignworldarray", "assignglobalarray"};
-	stringstream ss;
-	ss << instructions[scope];
-	ss << " ";
-	ss << local;
-	return ss.str().c_str();
+	char buffer[64];
+	sprintf(buffer, "%s %d", instructions[scope], local);
+	return buffer;
 }
 
 String Symbol::CallFunction() const
 {
 	assert(IsFunction());
 
-	stringstream ss;
-	ss << "call " << local;
-	return ss.str().c_str();
+	char buffer[64];
+	sprintf(buffer, "call %d", local);
+	return buffer;
 }
 
 String Symbol::PushSymbol() const
 {
 	static const char* const instructions[7] = {"pushscriptvar", "pushmapvar", "pushworldvar", "pushglobalvar", "pushmaparray", "pushworldarray", "pushglobalarray"};
-	stringstream ss;
-	ss << instructions[scope];
-	ss << " ";
-	ss << local;
-	return ss.str().c_str();
+	char buffer[64];
+	sprintf(buffer, "%s %d", instructions[scope], local);
+	return buffer;
 }

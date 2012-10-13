@@ -26,15 +26,14 @@
 */
 
 #include <cstring>
-#include <sstream>
 
 #include "main.h"
 #include "preprocessor.h"
 #include "scanner.h"
 #include "lib/stack.h"
+#include "lib/stream.h"
 #include "lib/string.h"
 
-using namespace std;
 using namespace ACCPP;
 
 typedef HashMap<String, const DefineConstant>::ConstIterator DefineIterator;
@@ -57,7 +56,7 @@ DefineConstant::DefineConstant(const String &name, const String &replacement, sh
 			{
 				for(short i = 0;i < numVars;i++)
 				{
-					if(string((const char*)sc->str).compare(varList[i]) == 0)
+					if(sc->str.Compare(varList[i]) == 0)
 					{
 						Replace r;
 						r.position = sc.GetPos() + offset - sc->str.Length();
@@ -100,14 +99,14 @@ String DefineConstant::DoReplace(const char* const parameters[]) const
 {
 	if(numVars != 0 && parameters != NULL)
 	{
-		string out(replacement);
+		String out(replacement);
 		int offset = 0;
 		for(LinkedList<Replace>::ConstIterator iter = replaces.HeadConst();iter.Next();)
 		{
-			out.replace(iter->position + offset, iter->length, parameters[iter->index]);
+			out.Replace(iter->position + offset, iter->length, parameters[iter->index]);
 			offset += strlen(parameters[iter->index]) - iter->length;
 		}
-		return out.c_str();
+		return out;
 	}
 	return replacement;
 }
@@ -134,18 +133,18 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 	bool isASM = (item != NULL);
 
 	const char* inBuffer = ReadFile(filename);
-	string in = inBuffer;
+	String in = inBuffer;
 	delete[] inBuffer;
 
 	// First we want to normalize the line endings.  We'll use UNIX style.
-	for(int i = 0;(i = in.find("\n\r", i)) != string::npos;)
-		in.replace(i, 2, "\n");
-	for(int i = 0;(i = in.find('\r', i)) != string::npos;)
-		in.replace(i++, 1, 1, '\n');
+	for(int i = 0;(i = in.IndexOf("\n\r", i)) != -1;)
+		in.Replace(i, 2, "\n");
+	for(int i = 0;(i = in.IndexOf('\r', i)) != -1;)
+		in.Replace(i++, 1, "\n");
 
 	// We'll use a stringstream to make life a little easier.
-	stringstream out(ios_base::out);
-	Scanner sc(in.c_str(), in.length());
+	Stream out;
+	Scanner sc(in.Chars(), in.Length());
 	sc.SetScriptIdentifier(filename);
 	sc.GetNextToken();
 
@@ -165,11 +164,11 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 					out << "/*meta:" << filename << ":" << setLine << "*/";
 					setLine = 0;
 				}
-				out << in.substr(pos, sc.GetPos()-pos-1);
+				out << in.Substr(pos, sc.GetPos()-pos-1);
 			}
 
 			sc.MustGetToken(TK_Identifier);
-			if(string((const char*)sc->str).compare("define") == 0)
+			if(sc->str.Compare("define") == 0)
 			{
 				sc.MustGetToken(TK_Identifier);
 				String name = sc->str;
@@ -330,7 +329,7 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 									case ',':
 										paramEnd = sc.GetPos()-1;
 										paramList[numParameters] = new char[paramEnd-paramStart+1];
-										strcpy(paramList[numParameters], in.substr(paramStart, paramEnd-paramStart).c_str());
+										strcpy(paramList[numParameters], in.Substr(paramStart, paramEnd-paramStart).Chars());
 										numParameters++;
 										if(numParameters > item->GetNumParameters())
 											sc.ScriptMessage(Scanner::ERROR, "Macro %s only takes %d parameters.", itemKey.Chars(), item->GetNumParameters());
@@ -348,13 +347,13 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 						FinishParameters:
 							if(numParameters != item->GetNumParameters())
 								sc.ScriptMessage(Scanner::ERROR, "Macro %s requires %d parameters, but got %d instead.", itemKey.Chars(), item->GetNumParameters(), numParameters); 
-							out << in.substr(pos, macroStart-pos-itemKey.Length()) << item->DoReplace(paramList);
+							out << in.Substr(pos, macroStart-pos-itemKey.Length()) << item->DoReplace(paramList);
 							for(int i = 0;i < item->GetNumParameters();i++)
 								delete[] paramList[i];
 							delete[] paramList;
 						}
 						else
-							out << in.substr(pos, sc.GetPos()-pos-itemKey.Length()) << item->DoReplace(NULL);
+							out << in.Substr(pos, sc.GetPos()-pos-itemKey.Length()) << item->DoReplace(NULL);
 						pos = sc.GetPos();
 					}
 				}
@@ -364,7 +363,7 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 	}
 
 	if(pos != sc.GetPos())
-		out << in.substr(pos);
+		out << in.Substr(pos);
 
 	// Dump some ASM for libraries
 	if(dumpImports && importList.Size() > 0)
@@ -392,5 +391,6 @@ String Preprocessor::ProcessCode(const char* filename, bool importing, bool dump
 			out << "\n";
 	}
 
-	return out.str().c_str();
+	out.Write("", 1);
+	return out.Data();
 }
